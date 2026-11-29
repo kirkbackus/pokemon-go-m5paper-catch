@@ -1,0 +1,6 @@
+* text=auto eol=lf
+
+*.png -text
+*.wav -text
+*.mp3 -text
+*.ttf -text

@@ -1,0 +1,3 @@
+# Optional: host UI previews and regeneration of the checked-in bitmap header.
+Pillow==12.2.0
+CairoSVG==2.9.1

@@ -1,0 +1,5 @@
+menu "Paper Catch"
+config PGPEMU_BATTERY_ENABLED
+    bool "Report PaperColor PMIC battery level"
+    default y
+endmenu

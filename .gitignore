@@ -1,0 +1,14 @@
+.cache/
+.pio/
+build/
+sdkconfig
+sdkconfig.old
+sdkconfig.papercolor*
+.secrets/
+credentials.json
+secrets.csv
+__pycache__/
+*.pyc
+components/M5Unified/
+components/M5GFX/
+.impeccable/

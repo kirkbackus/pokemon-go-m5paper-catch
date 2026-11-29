@@ -1,0 +1,712 @@
+# Test records
+
+The first project tests occurred on November 25, 2026.
+The latest firmware compilation record is from November 27, 2026.
+These records identify results at the time of each test.
+
+## Current results
+
+The source and compiled firmware are version **0.8.2**.
+The firmware image is `.pio/build/papercolor/firmware.bin`.
+
+| Test | Result |
+| --- | --- |
+| Firmware compilation | `PASS`, ESP-IDF 5.4.0 and Xtensa GCC 14.2.0 |
+| Native tests | 21 test suites: `PASS`, November 29, 2026 |
+| Python tests | 20 tests: `PASS`, November 29, 2026 |
+| C/C++ format checks | `PASS`, two changed files |
+| Renderer tests | 22 example screens and 330 input combinations: `PASS` |
+
+| Image field | Value |
+| --- | --- |
+| Project | `paper_catch` |
+| Version | `0.8.2` |
+| ESP-IDF | `5.4.0` |
+| Image size | 1,323,824 bytes |
+| Static RAM | 52,868 bytes |
+| Linked flash memory | 1,323,426 bytes |
+| Application slot | 4,194,304 bytes |
+| Processor | ESP32-S3 |
+| Flash mode | DIO, 80 MHz, 16 MB |
+
+SHA-256:
+
+```text
+3cb9b46cd32ccdb98b4d5e716c95b6d792f768e5ca63868454265ffd42061b38
+```
+
+## Version 0.8.2
+
+This version moves the green indicator up by 15 pixels, which is 25 percent of its height.
+The green mark starts at y=35 and keeps a height of 60 pixels.
+The blue mark keeps its position and dimensions.
+The yellow top mark has twice its previous width, from 56 to 112 pixels.
+The yellow mark stays at the screen center, with its left edge at x=144.
+
+The renderer passed all 22 example screens and 330 input combinations.
+The connected-state pixel comparison found changes only in the green and yellow marks.
+The blue mark stayed the same.
+The README figure contains the new geometry.
+
+The user accepted the 0.8.2 button color marks on November 29, 2026.
+The green mark is 12×60 pixels at position (0, 35).
+The blue mark is 12×60 pixels at position (0, 116).
+The yellow mark is 112×12 pixels at position (144, 0).
+Positions use the top left screen corner.
+
+All 21 native test suites and 20 Python tests passed on November 29, 2026.
+These tests used the source files for the initial GitHub publication.
+
+| Local record | File |
+| --- | --- |
+| Compilation | `.cache/build-indicator-refinement.log` |
+| Renderer tests | `.cache/preview-indicator-refinement.log` |
+| Image measurements | `.cache/papercolor-indicator-refinement-image.json` |
+| Native tests | `.cache/native-publish.log` |
+| Python tests | `.cache/python-publish.log` |
+
+The USB uploader installed 0.8.2 on COM4.
+All four images gave correct flash hash results.
+The startup log showed image confirmation without a panic.
+The final export contained 664 events, with all 657 previous records available.
+The recorder error and dropped-record counters were zero.
+
+| Local record | File |
+| --- | --- |
+| USB upload | `.cache/papercolor-indicator-refinement-upload.log` |
+| Startup log | `.cache/papercolor-indicator-refinement-boot.log` |
+| Device test results | `.cache/papercolor-indicator-refinement-flash-result.json` |
+| Complete export | `.cache/diagnostics/after-indicator-refinement.jsonl` |
+
+## Version 0.8.1
+
+The 0.8.1 image had a size of 1,323,792 bytes.
+Static RAM was 52,868 bytes, and linked flash memory was 1,323,390 bytes.
+
+SHA-256:
+
+```text
+534c6769cc41ed25b969b3974203c8738e94dd2bb1860ba2ef415bc86107b63a
+```
+
+This version moves the green and blue indicator centers up by 24 pixels.
+Each side mark has a height of 60 pixels, a 25 percent increase from 48 pixels.
+The increase uses the new center of each mark.
+Both marks have a width of 12 pixels.
+Their top positions are 50 and 116 pixels from the screen top.
+
+The renderer passed all 22 example screens and 330 input combinations.
+The connected-state image differs only within the side marks.
+The README figure at that time showed the 0.8.1 positions.
+The mechanical layout scan gave no findings for the C++ source.
+The scan does not measure pixel geometry.
+The pixel comparison and renderer tests give the geometry evidence.
+
+| Local record | File |
+| --- | --- |
+| Compilation | `.cache/build-indicator-position.log` |
+| Renderer tests | `.cache/preview-indicator-position.log` |
+| Image measurements | `.cache/papercolor-indicator-position-image.json` |
+
+The USB uploader installed 0.8.1 on COM4.
+All four images gave correct flash hash results.
+The startup log showed image confirmation without a panic.
+The final export contained 651 events, with all 644 previous records available.
+The recorder error and dropped-record counters were zero.
+
+The speaker initialized with sound enabled and a master volume of 200.
+No game prompts arrived during the startup observation.
+The physical indicator check stays available in the hardware checklist.
+
+| Local record | File |
+| --- | --- |
+| USB upload | `.cache/papercolor-indicator-position-upload.log` |
+| Startup log | `.cache/papercolor-indicator-position-boot.log` |
+| Device test results | `.cache/papercolor-indicator-position-flash-result.json` |
+| Complete export | `.cache/diagnostics/after-indicator-position.jsonl` |
+
+## Version 0.8.0
+
+The 0.8.0 image had a size of 1,323,824 bytes.
+Static RAM was 52,868 bytes, and linked flash memory was 1,323,418 bytes.
+
+SHA-256:
+
+```text
+f895ecc3bf23a45873d6249811b4c19fd6072ff9727b732ac24c321fced33863
+```
+
+This version replaces the game-event tones with seven Pokémon GO sound effects.
+Catch results and item results have different effects.
+Start and sound-setting confirmations keep their short tones.
+The master volume is 200 on a scale from 0 to 255.
+The [audio asset records](../assets/audio/README.md) identify each source and preparation step.
+
+The WAV assets add 188,918 bytes of data in flash memory.
+The files use 22,050 Hz mono PCM with signed 16-bit samples.
+The firmware does not need an MP3 decoder or an SD card for audio.
+The USB demo plays all seven effects without game actions or setting changes.
+
+Native tests include the different catch and item mappings.
+Python tests examine source hashes, WAV hashes, sample format, duration, peak values, and silence removal.
+PlatformIO and ESP-IDF have declarations for the embedded files.
+The usual compilation uses the WAV files in the repository.
+It does not need FFmpeg or files from Downloads.
+
+| Local record | File |
+| --- | --- |
+| Compilation | `.cache/build-game-sfx-final.log` |
+| Native tests | `.cache/native-game-sfx.log` |
+| Python tests | `.cache/python-game-sfx.log` |
+| Format checks | `.cache/format-game-sfx.log` |
+| Image measurements | `.cache/papercolor-game-sfx-image.json` |
+
+### USB installation and audio test
+
+The USB uploader installed 0.8.0 on COM4.
+All four images gave correct flash hash results.
+The speaker driver accepted all seven PCM files during the USB demo.
+The demo used the reserved connection identifier and did not cause game actions.
+The user accepted the game sounds and the sound volume of 200.
+
+The startup log showed image confirmation without a panic.
+The final export contained 636 events, with all 622 previous records available.
+The recorder error and dropped-record counters were zero.
+
+The 0.8.0 mute tests kept the disabled setting after a restart.
+The USB sound test accepted playback with sound disabled and kept the saved setting.
+Those tests preceded the final volume change.
+The final image keeps sound enabled at 200.
+The game results, physical A-hold control, and sound during game operation need further device tests.
+
+| Local record | File |
+| --- | --- |
+| USB upload | `.cache/papercolor-game-sfx-upload.log` |
+| Startup log | `.cache/papercolor-game-sfx-boot.log` |
+| Device test results | `.cache/papercolor-game-sfx-flash-result.json` |
+| Mute persistence test | `.cache/papercolor-game-sfx-128-flash-result.json` |
+| Seven-effect demo | `.cache/game-sfx-command-demo.json` |
+| Complete export | `.cache/diagnostics/game-sfx-final.jsonl` |
+
+## Version 0.7.0
+
+The 0.7.0 image had a size of 1,134,288 bytes.
+Static RAM was 52,868 bytes, and linked flash memory was 1,133,894 bytes.
+All 21 native test suites and 18 Python tests passed.
+
+SHA-256:
+
+```text
+b83e9794d79a6d3b149e6f06c838a2b0c256d24583fc10dbccba7b27dfdebf56
+```
+
+This version adds short audio cues for target prompts, accepted sends, game outcomes, and warnings.
+A separate task operates the internal speaker.
+Repeated warnings use a shared 10-second rate limit.
+An A hold of 1.5 seconds changes sound between on and off.
+The sound setting uses NVS storage.
+
+The native audio tests include event selection, queued versus sent responses, outcome patterns, rate limits, and timer wraparound.
+The hold-latch test makes sure that one hold causes one sound command.
+The Python tests include sound responses, request identifiers, device errors, and timeouts.
+
+| Local record | File |
+| --- | --- |
+| Compilation | `.cache/build-audio.log` |
+| Native tests | `.cache/native-audio.log` |
+| Python tests | `.cache/python-audio.log` |
+| Format checks | `.cache/format-audio.log` |
+| Image measurements | `.cache/papercolor-audio-image.json` |
+
+### USB installation and audio test
+
+The USB uploader installed 0.7.0 on COM4.
+All four images gave correct flash hash results.
+The firmware hash stayed the same after the upload.
+The startup log showed image confirmation without a panic.
+The speaker initialized with a master volume of 80.
+The user heard the start cues.
+
+USB commands disabled sound and saved the setting.
+After a restart, the journal showed sound disabled without a start cue.
+The USB sound test played tones with sound disabled and kept that setting.
+The final command enabled sound again and saved the setting.
+Physical tests of the A-hold control stay necessary.
+
+The journal recorded one Pokémon prompt, one accepted press, and one game warning.
+The speaker driver accepted the Pokémon, send, and warning cues.
+This observation did not include catch, flee, or item-result cues.
+The native tests include those event mappings.
+
+The final export contained 400 events, with all 348 previous records available.
+The recorder error and dropped-record counters were zero.
+Four USB exports completed correctly during the installation procedure.
+
+| Local record | File |
+| --- | --- |
+| USB upload | `.cache/papercolor-audio-upload.log` |
+| Startup log | `.cache/papercolor-audio-boot.log` |
+| Muted restart | `.cache/papercolor-audio-muted-boot.log` |
+| Device test results | `.cache/papercolor-audio-flash-result.json` |
+| Complete export | `.cache/diagnostics/audio-final.jsonl` |
+
+## Version 0.6.0
+
+The 0.6.0 image had a size of 1,112,416 bytes.
+Static RAM was 52,756 bytes, and linked flash memory was 1,112,010 bytes.
+All 20 native test suites and 16 Python tests passed.
+The format checks included 25 files.
+
+SHA-256:
+
+```text
+997312e6df99ebf42cdb6918125cc23e8fe676493e11068ec3ff399f29bbee72
+```
+
+This version gives the two LEDs different functions.
+The status LED shows connection state and target flashes.
+The activity LED shows accepted sends, outcomes, skipped responses, and errors.
+The LED task operates independently of screen drawing.
+The journal adds `led_ready` and `response_timeout` events.
+
+The LED tests include target colors, repeated prompts, fast outcomes, skipped responses, and missing outcomes.
+Other cases include timer wraparound, stale callbacks, connection isolation, and disconnects.
+The tests make sure that a queued response does not cause a white send indication.
+
+| Local record | File |
+| --- | --- |
+| Compilation | `.cache/build-led-debug-final.log` |
+| Native tests | `.cache/native-led-debug.log` |
+| Python tests | `.cache/python-led-debug.log` |
+| Image measurements | `.cache/papercolor-led-debug-image.json` |
+
+### USB installation and debug test
+
+The USB uploader installed 0.6.0 on COM4.
+All four images gave correct flash hash results.
+The startup log showed image confirmation and no panic or LED-task error.
+The journal recorded `led_ready` for two LEDs and a 20 ms task interval.
+
+A large USB export had missing bytes with the previous line reader.
+The export program now reads blocks of bytes and assembles lines in memory.
+Three consecutive exports gave the full event count.
+The exports contained 193 events, with all 182 previous records available.
+The recorder error and dropped-record counters were zero.
+
+No game prompts arrived during this observation.
+Physical checks of the target and outcome sequence stay necessary.
+
+| Local record | File |
+| --- | --- |
+| USB upload | `.cache/papercolor-led-debug-upload.log` |
+| Startup log | `.cache/papercolor-led-debug-boot.log` |
+| Device test results | `.cache/papercolor-led-debug-flash-result.json` |
+| Complete export | `.cache/diagnostics/led-debug-bulk-3.jsonl` |
+
+## Version 0.5.1
+
+### Compilation record
+
+The 0.5.1 image had these compilation results.
+
+| Test | Result |
+| --- | --- |
+| Firmware compilation | `PASS`, ESP-IDF 5.4.0 and Xtensa GCC 14.2.0 |
+| LED channel outputs | `PASS`, five color presets have nonzero output |
+| C/C++ format check | `PASS`, changed source file |
+| Native tests | Last test: 0.5.0, 19 test suites: `PASS` |
+| Python tests | Last test: 0.5.0, 16 tests: `PASS` |
+| Renderer tests | Last test: 0.3.0, 22 example screens and 330 input combinations |
+
+The renderer has no changes in 0.5.1.
+
+| Image field | Value |
+| --- | --- |
+| Project | `paper_catch` |
+| Version | `0.5.1` |
+| ESP-IDF | `5.4.0` |
+| Image size | 1,111,072 bytes |
+| Static RAM | 52,700 bytes |
+| Linked flash memory | 1,110,682 bytes |
+| Application slot | 4,194,304 bytes |
+| Processor | ESP32-S3 |
+| Flash mode | DIO, 80 MHz, 16 MB |
+
+SHA-256:
+
+```text
+ad7b0017484f8766691d3aa1d6e29d9c16faea4dd4f9bbcaed8482e112bb508a
+```
+
+This version corrects the LED brightness.
+The global brightness value is now 255.
+Each channel value limits light intensity.
+With the previous global value of 32, the driver sent zero for each selected color.
+The channel-output check uses the brightness formula from the specified M5Unified source.
+
+| Color preset | Red, green, blue output |
+| --- | --- |
+| Connected | 0, 25, 0 |
+| Ready | 0, 0, 30 |
+| Warning | 40, 0, 0 |
+| Button input | 30, 30, 30 |
+| Setup | 35, 15, 0 |
+
+| Local record | File |
+| --- | --- |
+| Compilation | `.cache/build-led-brightness.log` |
+| Channel-output check | `.cache/led-brightness-check.json` |
+| Image measurements | `.cache/papercolor-led-brightness-image.json` |
+
+### USB installation and LED test
+
+The USB uploader installed 0.5.1 on COM4.
+All four upload images gave correct hash results.
+The device application image had the same hash as the final upload file.
+The image fields above identify that final upload file.
+The user saw the LED light.
+
+The startup observation lasted 75 seconds.
+The log showed image confirmation and no panic or abort indication.
+The USB export contained 99 events.
+All 34 records from the previous export stayed available after the update.
+The recorder error and dropped-record counters were zero.
+The 0.5.1 journal recorded one game connection, five Pokémon prompts, three catches, and two flees.
+
+| Local record | File |
+| --- | --- |
+| USB upload | `.cache/papercolor-led-brightness-upload.log` |
+| Application image check | `.cache/papercolor-led-brightness-readback.log` |
+| USB log | `.cache/papercolor-led-brightness-boot.log` |
+| Device test results | `.cache/papercolor-led-brightness-flash-result.json` |
+| Journal export | `.cache/diagnostics/after-led-patch.jsonl` |
+
+## Version 0.5.0
+
+### Compilation record
+
+The 0.5.0 image had these compilation results.
+
+| Test | Result |
+| --- | --- |
+| Firmware compilation | `PASS`, ESP-IDF 5.4.0 and Xtensa GCC 14.2.0 |
+| Python tests | 16 tests: `PASS` |
+| Native tests | 19 test suites: `PASS` |
+| C/C++ format checks | `PASS`, 21 files |
+| Renderer tests | Last test: 0.3.0, 22 example screens and 330 input combinations |
+
+The renderer has no changes in 0.5.0.
+
+| Image field | Value |
+| --- | --- |
+| Project | `paper_catch` |
+| Version | `0.5.0` |
+| ESP-IDF | `5.4.0` |
+| Image size | 1,111,072 bytes |
+| Static RAM | 52,700 bytes |
+| Linked flash memory | 1,110,670 bytes |
+| Application slot | 4,194,304 bytes |
+| Processor | ESP32-S3 |
+| Flash mode | DIO, 80 MHz, 16 MB |
+
+SHA-256:
+
+```text
+20fcc84981d8ef78e261f395215aa50a53ab696b3beb3980b27b003f6f255015
+```
+
+This version adds the diagnostic journal and USB export.
+The source contains event hooks for game patterns, response decisions, settings, buttons, cooldowns, and screen snapshots.
+The storage format has a maximum of 2,048 records in 64 NVS blocks.
+The partition table has no changes.
+
+The native tests include journal rollover, saved records after restart, pending records, corrupt blocks, and write retries.
+The scheduler tests examine diagnostic reasons for skipped, queued, canceled, and sent responses.
+The Python tests include USB input in small parts, unrelated messages, request identifiers, sequence checks, and exports with missing records.
+The port-opening test examines the control-line states before USB open.
+
+| Local record | File |
+| --- | --- |
+| Compilation | `.cache/build-diagnostics.log` |
+| Native tests | `.cache/native-diagnostics.log` |
+| Image measurements | `.cache/papercolor-diagnostics-image.json` |
+
+### USB installation and journal test
+
+The USB uploader installed 0.5.0 on COM4.
+A 4,456,448-byte backup of the previous flash data is in `.secrets/device-backups/`.
+The four upload images gave correct hash results.
+The startup observation lasted 75 seconds.
+The log showed image confirmation after 60 seconds.
+The device loaded saved credentials and started advertising.
+
+The first journal export contained four records from boot 1.
+After a restart, the export contained seven records from boots 1 and 2.
+All four previous records stayed available.
+A subsequent USB command export kept the boot 2 identifier.
+The `queue_dropped`, `storage_errors`, and `read_errors` counters were zero.
+The log contained no panic or abort indication.
+
+| Local record | File |
+| --- | --- |
+| USB upload | `.cache/papercolor-diagnostics-upload.log` |
+| USB log | `.cache/papercolor-diagnostics-boot.log` |
+| Device test results | `.cache/papercolor-diagnostics-flash-result.json` |
+| Journal export | `.cache/diagnostics/verified-device.jsonl` |
+
+This test did not include a game connection.
+USB export during game operation stays necessary.
+
+## Hardware results
+
+The source and compiled firmware are version **0.8.2**.
+The last USB installation with a verification record is version **0.8.2**.
+A 75-second USB observation of 0.3.0 showed correct application start, credentials, advertising, PSRAM, and image confirmation.
+The user report includes catches and spins with previous firmware.
+
+Tests on the device stay necessary for these items:
+
+- Start of 0.8.2 with an empty credential store.
+- Physical sound control and all game outcome cues.
+- Visual checks of each LED status color.
+- Journal export while game events continue.
+- Catch cooldown timing in the game.
+- Multiple game phones.
+- PMIC measurement precision.
+- Current, temperature, and battery runtime.
+
+The [hardware checklist](hardware-validation.md) gives the procedures.
+The local logs, images, and backups are in ignored `.cache/` directories.
+A source copy does not contain these local files.
+The [README](../README.md#development-and-validation) gives the test commands.
+
+## Version 0.4.0
+
+| Test | Result |
+| --- | --- |
+| Firmware compilation | `PASS`, ESP-IDF 5.4.0 and Xtensa GCC 14.2.0 |
+| Python tests | 10 tests: `PASS` |
+| Native tests | 18 test suites: `PASS` |
+| C/C++ format checks | `PASS` |
+| Renderer tests | 22 example screens and 330 input combinations, last test: 0.3.0 |
+| Image checksum and hash | Correct |
+
+The 0.4.0 image measurements are in `.cache/papercolor-shared-default-image.json`.
+
+| Image field | Value |
+| --- | --- |
+| Project | `paper_catch` |
+| Version | `0.4.0` |
+| ESP-IDF | `5.4.0` |
+| Image size | 1,106,352 bytes |
+| Static RAM | 51,756 bytes |
+| Linked flash memory | 1,105,958 bytes |
+| Application slot | 4,194,304 bytes |
+| Processor | ESP32-S3 |
+| Flash mode | DIO, 80 MHz, 16 MB |
+
+SHA-256:
+
+```text
+64bba013ac242beeda5dec084bc7c4e1729b66667f489f1727ff84cccdd83aa9
+```
+
+Static RAM is a compilation measurement.
+This value does not include the maximum RAM quantity during operation.
+The display framebuffer uses PSRAM during operation.
+
+The usual upload uses these addresses:
+
+| Image | Address |
+| --- | --- |
+| Bootloader | `0x0` |
+| Partition table | `0x8000` |
+| OTA metadata | `0x2d000` |
+| Application | `0x40000` |
+
+The usual upload does not write to NVS at `0x9000` or `pgpsecret` at `0x29000`.
+A first installation uses all four images.
+The [README](../README.md#installation) gives the PlatformIO procedure.
+
+### Credential selection
+
+The firmware contains the shared credential set from TheAchroma.
+The source file is `config/shared-go-plus.json`.
+The user report identifies catches and spins with this credential set.
+
+CMake validates the JSON file and generates a header in the compilation directory.
+Dependency discovery does not start the generator.
+Private `.secrets/` files are not compilation inputs.
+The generated image contains the authentication blob.
+
+The loader first selects a credential set in NVS if the read is correct and the MAC is nonzero.
+If this condition is incorrect, the loader copies the shared set into RAM.
+The loader does not write or erase credential records.
+If saved fields are missing or incorrect, the loader replaces all fields together.
+
+The native credential tests use the loader and storage code with an in-memory NVS.
+The cases include an empty store and selection of a saved set.
+Other cases include incorrect field lengths and removal of a custom set.
+The generator tests use a temporary directory with only the public configuration file.
+Incorrect data cannot replace an existing generated header.
+
+| Local record | File |
+| --- | --- |
+| Compilation | `.cache/build-shared-default-final.log` |
+| Native tests | `.cache/native-shared-default.log` |
+| Image measurements | `.cache/papercolor-shared-default-image.json` |
+
+The tests for 0.4.0 use compilation and host programs.
+A test on a board with an empty credential store stays necessary.
+
+## Earlier versions
+
+These records give the results for previous versions.
+The setup procedures and test counts in these records apply only to those versions.
+
+### USB installation, November 25, 2026
+
+The device on COM4 was an ESP32-S3 revision 0.2.
+The device had 16 MB flash memory and 8 MB PSRAM.
+The device had a full 16 MB backup before the first firmware installation.
+The backup is in `.cache/device-backups/`.
+esptool compared the written-data hash for all four images.
+
+The first USB log showed correct PSRAM and board identification.
+The backend showed `credentials required` and started advertising.
+This version entered setup mode without a credential set.
+The initial start removed incorrect previous core-dump data and generated RF calibration data.
+
+| Local record | File |
+| --- | --- |
+| Upload | `.cache/papercolor-upload.log` |
+| USB log | `.cache/papercolor-boot.log` |
+
+No game connection test occurred during this first installation.
+
+### Shared credential provisioning
+
+Subsequently, on November 25, 2026, the USB importer installed the [set from TheAchroma](https://www.reddit.com/r/pokemongodev/comments/1v86kjn/comment/p6da46l/).
+The credential partition had a 16 KB backup before the write.
+The importer wrote only `pgpsecret` at `0x29000`.
+esptool found the correct data hash.
+The application image had no changes.
+
+The next start showed loaded credentials, advertising, and a correct PSRAM test.
+The initial local JSON and NVS image are in `.secrets/`.
+At that time, no game authentication test result was available.
+The user gave the report of catches and spins subsequently.
+
+| Local record | File |
+| --- | --- |
+| Import | `.cache/papercolor-provision.log` |
+| USB log | `.cache/papercolor-provisioned-boot.log` |
+
+### Version 0.1.1
+
+This version changed usual updates to 5 minutes.
+Status and button changes kept a 35-second minimum.
+The tests included panel delays during BUSY and timer wraparound.
+Other cases included an unchanged screen without a connection.
+The 17 native suites and format checks gave correct results.
+
+The USB uploader installed 0.1.1 without writes to NVS or `pgpsecret`.
+The start log showed loaded credentials and advertising.
+The previous 0.1.0 image and ELF file are in `.cache/device-backups/`.
+
+| Local record | File |
+| --- | --- |
+| Upload | `.cache/papercolor-refresh-upload.log` |
+| USB log | `.cache/papercolor-refresh-boot.log` |
+
+At this time, device tests stayed necessary for the display, power data, and game operation.
+
+### Version 0.2.0
+
+This version added the trainer-card renderer.
+The screen included the Poké Ball header, color marks, catch-rate ring, and controls in the center.
+The ring had a thickness of six pixels.
+The footer identified the push and hold actions.
+
+Test results included 17 native suites, eight Python tests, and the renderer tests.
+The renderer tests used 20 example screens and 330 input combinations.
+The checks included six colors, screen limits, large counts, and catch rates from zero to 100 percent.
+The example images had a visual inspection.
+The footer had equal space above and below its text pixels.
+
+The USB uploader installed 0.2.0 on COM4.
+The previous 0.1.1 image and ELF file are in `.cache/device-backups/`.
+The 75-second log showed correct application start and image confirmation after 60 seconds.
+The log contained no panic, abort, stack-canary, brownout, or watchdog error.
+
+SHA-256 for 0.2.0:
+
+```text
+a7ea54a015550fa517d16a053af82e4b2328e4ac20a4ca90ecf7d39bf2b03daa
+```
+
+| Local record | File |
+| --- | --- |
+| Upload | `.cache/papercolor-trainer-upload.log` |
+| USB log | `.cache/papercolor-trainer-boot.log` |
+| Test data | `.cache/papercolor-trainer-flash-result.json` |
+
+### Version 0.2.1
+
+This version increased the three color-mark thicknesses from six to 12 pixels.
+The side marks kept a length of 48 pixels.
+The top mark kept a length of 56 pixels.
+The catch-rate ring kept a thickness of six pixels.
+
+The tests used 20 example screens and 330 input combinations.
+The connected-state image had a visual inspection.
+Static RAM was 51,428 bytes.
+Linked flash memory was 1,104,142 bytes.
+The firmware image was 1,104,544 bytes.
+
+SHA-256 for 0.2.1:
+
+```text
+75f47127360042f23a5fc18815e3cb600dff24d7a2e972e3dce0baa0e08640fc
+```
+
+The USB uploader installed 0.2.1 on COM4.
+The previous 0.2.0 files are in the backup directory.
+The 75-second log showed image confirmation after 60 seconds and no panic or watchdog error.
+
+| Local record | File |
+| --- | --- |
+| Upload | `.cache/papercolor-markers-upload.log` |
+| USB log | `.cache/papercolor-markers-boot.log` |
+| Test data | `.cache/papercolor-markers-flash-result.json` |
+
+### Version 0.3.0
+
+This version added a catch cooldown for each connection and the `WAIT` state.
+The intervals were 30, 60, 120, and 300 seconds.
+Spins and other phones stayed available.
+A new game notification was necessary after interval expiry.
+
+The parser and scheduler tests included duplicate signals, queued catches, phone isolation, expired context, and transmission errors.
+Other cases included spins, manual resets, a new connection with the same identifier, and cooldown-level resets after a catch.
+The 17 native suites and eight Python tests gave correct results.
+The renderer used 22 example screens and 330 input combinations.
+The `WAIT` images for one and multiple phones had a visual inspection.
+
+Static RAM was 51,748 bytes.
+Linked flash memory was 1,105,462 bytes.
+The firmware image was 1,105,856 bytes.
+The previous 0.2.1 image and ELF file are in the backup directory.
+
+The USB uploader installed 0.3.0 on COM4.
+The 75-second log showed credentials, advertising, PSRAM, and the unchanged refresh intervals.
+The device confirmed the image after 60 seconds.
+The log contained no panic, abort, brownout, stack-canary, or watchdog error.
+
+| Local record | File |
+| --- | --- |
+| Upload | `.cache/papercolor-backoff-upload.log` |
+| USB log | `.cache/papercolor-backoff-boot.log` |
+| Test data | `.cache/papercolor-backoff-flash-result.json` |
+
+Device tests for game notifications and cooldown timing stay necessary.
