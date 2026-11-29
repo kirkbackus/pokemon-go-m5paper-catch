@@ -1,7 +1,7 @@
 # Test records
 
 The first project tests occurred on November 25, 2026.
-The latest firmware compilation record is from November 27, 2026.
+The latest firmware compilation record is from November 29, 2026.
 These records identify results at the time of each test.
 
 ## Current results
@@ -16,6 +16,9 @@ The firmware image is `.pio/build/papercolor/firmware.bin`.
 | Python tests | 20 tests: `PASS`, November 29, 2026 |
 | C/C++ format checks | `PASS`, two changed files |
 | Renderer tests | 22 example screens and 330 input combinations: `PASS` |
+
+The image measurements below identify the November 27, 2026 device installation.
+The [source checkout test](#source-checkout-test) gives the November 29, 2026 compilation results.
 
 | Image field | Value |
 | --- | --- |
@@ -77,6 +80,23 @@ The recorder error and dropped-record counters were zero.
 | Startup log | `.cache/papercolor-indicator-refinement-boot.log` |
 | Device test results | `.cache/papercolor-indicator-refinement-flash-result.json` |
 | Complete export | `.cache/diagnostics/after-indicator-refinement.jsonl` |
+
+### Source checkout test
+
+A Git checkout of the project compiled correctly on November 29, 2026.
+The checkout used the two M5Stack source revisions from `tools/bootstrap.py`.
+The compilation selected `M5GFX` and `M5Unified` from the local component directories.
+The root CMake file disabled the IDF Component Manager.
+
+All 21 native test suites and 20 Python tests also passed in the checkout.
+These tests used the public credential file in the repository.
+The checkout did not contain private credential exports or device backups.
+
+| Local record | File |
+| --- | --- |
+| Firmware compilation | `.cache/build-publish-pinned.log` |
+| Native tests | `.cache/native-publish-clean.log` |
+| Python tests | `.cache/python-publish-clean.log` |
 
 ## Version 0.8.1
 
