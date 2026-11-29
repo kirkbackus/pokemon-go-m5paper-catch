@@ -1,4 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
+# tools/bootstrap.py supplies the exact external component revisions.
+set(ENV{IDF_COMPONENT_MANAGER} "0")
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 project(paper_catch VERSION 0.8.2)
 # The pinned M5GFX revision includes esp_psram.h in its board detector but does

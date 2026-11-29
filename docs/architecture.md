@@ -227,6 +227,8 @@ A new installation of the default firmware gives access to its shared credential
 ## Compilation and tests
 
 PlatformIO uses Espressif32 6.10.0 and ESP-IDF 5.4.0.
+The root CMake file disables the IDF Component Manager.
+The bootstrap program selects both M5Stack components from the specified source revisions.
 An ESP-IDF compilation without PlatformIO uses the same CMake project and SDK defaults.
 The root CMake file adds the `esp_psram` dependency for M5GFX.
 The M5GFX source files have no changes.
