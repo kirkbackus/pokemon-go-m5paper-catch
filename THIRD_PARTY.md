@@ -11,6 +11,7 @@ The project keeps source and test data from `pgpemu-esp32/main`.
 The PaperColor interface replaces the C3 entry point, component CMake file, GPIO drivers, and board Kconfig.
 The C3 ADC driver stays available for host tests.
 The firmware does not compile this ADC driver.
+Unused board input headers and the manual certificate test are omitted.
 
 Local changes include these items:
 

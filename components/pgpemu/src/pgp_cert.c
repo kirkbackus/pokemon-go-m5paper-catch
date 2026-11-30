@@ -23,7 +23,7 @@ void aes_setkey(AES_Context* ctx, const uint8_t* key) {
     esp_aes_setkey(ctx, key, 128);
 }
 
-#else  // PC target (build cert-test)
+#else  // Host target
 
 #include "pc/aes.h"
 
