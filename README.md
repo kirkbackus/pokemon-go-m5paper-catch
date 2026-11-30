@@ -10,6 +10,8 @@ It automatically catches Pokémon with Poké Balls and spins PokéStops.
 The screen shows session and lifetime counts, catch rate, and battery data.
 [PGPemu](https://github.com/shortcuts/pgpemu) provides the accessory protocol and companion application interface.
 
+[Project website](https://kirkbackus.github.io/pokemon-go-m5paper-catch/) · [Setup](#quick-start) · [Documentation](#documentation)
+
 <img src="docs/images/trainer-card.png" alt="Paper Catch 0.8.2 screen with button color marks, counts, catch rate, and catch and spin settings" width="280">
 
 The figure shows the 0.8.2 interface with example data.
