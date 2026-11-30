@@ -43,4 +43,4 @@ The packets are not records of device traffic.
 These results apply to the example packets.
 A device test with the game stays necessary.
 
-The [README](../../../../README.md#development-and-validation) gives the Python and renderer test procedures.
+The [development guide](../../../../docs/development.md) gives the Python and renderer test procedures.

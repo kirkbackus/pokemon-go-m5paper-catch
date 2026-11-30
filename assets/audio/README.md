@@ -55,7 +55,7 @@ This procedure is necessary only after a source-audio change.
    python -m unittest discover -s tests -v
    ```
 
-6. Compile the firmware with the [installation procedure](../../README.md#compile-the-firmware).
+6. Compile the firmware with the [build and installation procedure](../../README.md#build-and-install).
 
 The program uses the source files in this repository.
 It does not download or change files in Downloads.

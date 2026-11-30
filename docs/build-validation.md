@@ -498,7 +498,7 @@ Tests on the device stay necessary for these items:
 The [hardware checklist](hardware-validation.md) gives the procedures.
 The local logs, images, and backups are in ignored `.cache/` directories.
 A source copy does not contain these local files.
-The [README](../README.md#development-and-validation) gives the test commands.
+The [development guide](development.md) gives the test commands.
 
 ## Version 0.4.0
 
@@ -546,7 +546,7 @@ The usual upload uses these addresses:
 
 The usual upload does not write to NVS at `0x9000` or `pgpsecret` at `0x29000`.
 A first installation uses all four images.
-The [README](../README.md#installation) gives the PlatformIO procedure.
+The [quick start](../README.md#build-and-install) gives the PlatformIO procedure.
 
 ### Credential selection
 
