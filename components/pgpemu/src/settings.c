@@ -1,11 +1,7 @@
-#include "pgp_catch_backoff.h"
 #include "settings.h"
 #include "paper_diag.h"
 
-#include "config_secrets.h"
 #include "esp_log.h"
-#include "esp_random.h"
-#include "log_tags.h"
 #include "mutex_helpers.h"
 #include "pgp_handshake_multi.h"
 
@@ -21,6 +17,7 @@ GlobalSettings global_settings = {
 };
 
 void init_global_settings() {
+    global_settings.dirty = false;
     global_settings.mutex = xSemaphoreCreateMutex();
     xSemaphoreTake(global_settings.mutex, portMAX_DELAY); // block until end of this function
 }
@@ -32,6 +29,7 @@ bool cycle_log_level(uint8_t *var) {
         return false;
     }
 
+    global_settings.dirty = true;
     (*var)++;
 
     if (*var > 3) {
@@ -42,24 +40,15 @@ bool cycle_log_level(uint8_t *var) {
     return true;
 }
 
-// Flips *var under mutex, with a 10s timeout. Writes the post-toggle value to
-// *new_value_out (if given) while still holding the lock, since reading *var
-// after release would race another toggle.
-static bool toggle_bool_locked(SemaphoreHandle_t mutex, bool *var, bool *new_value_out) {
-    if (!var || !mutex_acquire_timeout(mutex, 10000)) {
+bool toggle_setting(bool *var) {
+    if (!var || !mutex_acquire_timeout(global_settings.mutex, 10000)) {
         return false;
     }
-
     *var = !*var;
-    if (new_value_out) {
-        *new_value_out = *var;
-    }
-
-    mutex_release(mutex);
+    global_settings.dirty = true;
+    mutex_release(global_settings.mutex);
     return true;
 }
-
-bool toggle_setting(bool *var) { return toggle_bool_locked(global_settings.mutex, var, NULL); }
 
 bool toggle_device_autospin(uint8_t c) {
     client_state_t *entry = get_client_state_entry_by_idx(c);
@@ -67,10 +56,8 @@ bool toggle_device_autospin(uint8_t c) {
         return false;
     }
 
-    bool new_value = false;
-    if (toggle_bool_locked(entry->settings.mutex, &entry->settings.autospin, &new_value))
-        paper_diag_record(DIAG_SETTING_CHANGED, entry->conn_id, 2, (!new_value << 8) | new_value);
-    return new_value;
+    bool next = !entry->settings.autospin;
+    return set_device_autospin(c, next) && next;
 }
 
 bool toggle_device_autocatch(uint8_t c) {
@@ -83,25 +70,16 @@ bool toggle_device_autocatch(uint8_t c) {
     return set_device_catch_mode(c, mode) && mode == PGP_CATCH_ALL;
 }
 
-// Unlike the toggles, assigns the caller's value, so a repeated command cannot flip it back.
-static bool set_bool_locked(SemaphoreHandle_t mutex, bool *var, bool val) {
-    if (!mutex_acquire_timeout(mutex, 10000)) {
-        return false;
-    }
-    *var = val;
-    mutex_release(mutex);
-    return true;
-}
-
 bool set_device_autospin(uint8_t c, bool val) {
     client_state_t *entry = get_client_state_entry_by_idx(c);
-    if (!entry || !entry->has_settings)
+    if (!entry || !entry->has_settings || !mutex_acquire_timeout(entry->settings.mutex, 10000))
         return false;
     bool old = entry->settings.autospin;
-    bool ok = set_bool_locked(entry->settings.mutex, &entry->settings.autospin, val);
-    if (ok)
-        paper_diag_record(DIAG_SETTING_CHANGED, entry->conn_id, 2, (old << 8) | val);
-    return ok;
+    entry->settings.dirty |= old != val;
+    entry->settings.autospin = val;
+    mutex_release(entry->settings.mutex);
+    paper_diag_record(DIAG_SETTING_CHANGED, entry->conn_id, 2, (old << 8) | val);
+    return true;
 }
 
 bool set_device_catch_mode(uint8_t c, uint8_t mode) {
@@ -111,10 +89,10 @@ bool set_device_catch_mode(uint8_t c, uint8_t mode) {
         return false;
     }
     uint8_t old = entry->settings.catch_mode;
+    entry->settings.dirty |= old != mode;
     entry->settings.catch_mode = mode;
     mutex_release(entry->settings.mutex);
     paper_diag_record(DIAG_SETTING_CHANGED, entry->conn_id, 1, (old << 8) | mode);
-    autobutton_reset_catch_backoff(entry->conn_id);
     return true;
 }
 
@@ -127,6 +105,7 @@ bool set_setting_bool(bool *var, bool val) {
         return false;
     }
 
+    global_settings.dirty |= *var != val;
     *var = val;
 
     mutex_release(global_settings.mutex);
@@ -162,6 +141,7 @@ bool set_setting_uint8(uint8_t *var, const uint8_t val) {
         return false;
     }
 
+    global_settings.dirty |= *var != val;
     *var = val;
 
     xSemaphoreGive(global_settings.mutex);

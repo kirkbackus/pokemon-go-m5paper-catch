@@ -1,8 +1,7 @@
 #include "pgp_control.h"
 
 #include "battery.h"
-#include "config_secrets.h"  // reset_secrets(), write_secrets()
-#include "config_storage.h"  // write_global_settings_to_nvs, write_device(s)_settings_to_nvs
+#include "config_secrets.h" // reset_secrets(), write_secrets()
 #include "crash_report.h"
 #include "esp_gap_ble_api.h"
 #include "esp_gatt_defs.h"
@@ -24,7 +23,8 @@
 #include "paper_hooks.h"
 #include "paper_diag.h"
 #include "secrets.h"  // PGP_CLONE_NAME, PGP_MAC, PGP_DEVICE_KEY, PGP_BLOB
-#include "settings.h"  // global_settings, get_setting*, set_setting_uint8, cycle_log_level, toggle_device_*, set_device_*
+#include "settings.h"
+#include "settings_actions.h"
 #include "stats.h"     // stats_format_runtime
 
 #include <stdio.h>
@@ -34,23 +34,10 @@
 #define EVENT_FRAME_LEN 3
 static const uint8_t CONTROL_INST_ID = 0;
 
-static void apply_log_level(uint8_t level) {
-    if (level == 3) {
-        log_levels_verbose();
-    } else if (level == 2) {
-        log_levels_info();
-    } else {
-        log_levels_debug();
-    }
-}
-
-// Persists only on change to spare flash; a failed write keeps the RAM value so the radio behaves as asked.
-static control_status_t set_advertising_persisted(bool on) {
-    bool old = get_setting(&global_settings.advertising_enabled);
-    if (!set_setting_bool(&global_settings.advertising_enabled, on)) {
-        return CONTROL_STATUS_ERR_INTERNAL;
-    }
-    return (old != on && !write_global_settings_to_nvs()) ? CONTROL_STATUS_ERR_INTERNAL : CONTROL_STATUS_OK;
+static control_status_t settings_status(settings_result_t result) {
+    return result == SETTINGS_OK        ? CONTROL_STATUS_OK
+           : result == SETTINGS_INVALID ? CONTROL_STATUS_ERR_MALFORMED_PAYLOAD
+                                        : CONTROL_STATUS_ERR_INTERNAL;
 }
 
 static uint32_t get_u32_le(const uint8_t* in) {
@@ -405,7 +392,7 @@ static void pgp_control_handle_command_write(esp_gatt_if_t gatts_if,
         break;
     }
     case CONTROL_OP_SAVE_SETTINGS: {
-        bool ok = write_global_settings_to_nvs() && write_devices_settings_to_nvs();
+        bool ok = settings_save_all();
         status = ok ? CONTROL_STATUS_OK : CONTROL_STATUS_ERR_INTERNAL;
         break;
     }
@@ -602,12 +589,10 @@ static void pgp_control_handle_command_write(esp_gatt_if_t gatts_if,
         break;
     }
     case CONTROL_OP_CYCLE_LOG_LEVEL: {
-        if (!cycle_log_level(&global_settings.log_level)) {
-            status = CONTROL_STATUS_ERR_INTERNAL;
+        uint8_t log_level = get_setting_uint8(&global_settings.log_level) % 3 + 1;
+        status = settings_status(settings_apply_global(SETTINGS_LOG_LEVEL, log_level, true));
+        if (status != CONTROL_STATUS_OK)
             break;
-        }
-        uint8_t log_level = get_setting_uint8(&global_settings.log_level);
-        apply_log_level(log_level);
         resp[0] = log_level;
         resp_len = 1;
         break;
@@ -629,13 +614,11 @@ static void pgp_control_handle_command_write(esp_gatt_if_t gatts_if,
         break;
     }
     case CONTROL_OP_ADVERTISE_START: {
-        status = set_advertising_persisted(true);
-        advertise_if_needed();
+        status = settings_status(settings_apply_global(SETTINGS_ADVERTISING, 1, true));
         break;
     }
     case CONTROL_OP_ADVERTISE_STOP: {
-        status = set_advertising_persisted(false);
-        advertise_if_needed();
+        status = settings_status(settings_apply_global(SETTINGS_ADVERTISING, 0, true));
         break;
     }
     case CONTROL_OP_GET_CLIENT_STATES: {
@@ -651,12 +634,7 @@ static void pgp_control_handle_command_write(esp_gatt_if_t gatts_if,
             status = CONTROL_STATUS_ERR_MALFORMED_PAYLOAD;
             break;
         }
-        uint8_t old = get_setting_uint8(&global_settings.target_active_connections);
-        if (!set_setting_uint8(&global_settings.target_active_connections, payload[0])) {
-            status = CONTROL_STATUS_ERR_INTERNAL;
-        } else if (old != payload[0] && !write_global_settings_to_nvs()) {
-            status = CONTROL_STATUS_ERR_INTERNAL;
-        }
+        status = settings_status(settings_apply_global(SETTINGS_CONNECTION_LIMIT, payload[0], true));
         break;
     }
     case CONTROL_OP_TOGGLE_AUTOSPIN: {
@@ -665,7 +643,9 @@ static void pgp_control_handle_command_write(esp_gatt_if_t gatts_if,
             break;
         }
         paper_diag_record(DIAG_CONTROL_SETTING, conn_id, opcode, (payload[0] << 8) | 255);
-        resp[0] = toggle_device_autospin(payload[0]) ? 1 : 0;
+        status = settings_status(settings_toggle_device(payload[0], SETTINGS_SPIN, &resp[0]));
+        if (status != CONTROL_STATUS_OK)
+            break;
         resp_len = 1;
         break;
     }
@@ -675,7 +655,9 @@ static void pgp_control_handle_command_write(esp_gatt_if_t gatts_if,
             break;
         }
         paper_diag_record(DIAG_CONTROL_SETTING, conn_id, opcode, (payload[0] << 8) | 255);
-        resp[0] = toggle_device_autocatch(payload[0]) ? 1 : 0;
+        status = settings_status(settings_toggle_device(payload[0], SETTINGS_CATCH, &resp[0]));
+        if (status != CONTROL_STATUS_OK)
+            break;
         resp_len = 1;
         break;
     }
@@ -686,22 +668,11 @@ static void pgp_control_handle_command_write(esp_gatt_if_t gatts_if,
             status = CONTROL_STATUS_ERR_MALFORMED_PAYLOAD;
             break;
         }
-        client_state_t* entry = get_client_state_entry_by_idx(payload[0]);
-        if (entry == NULL || !entry->has_settings) {
-            status = CONTROL_STATUS_ERR_MALFORMED_PAYLOAD;
-            break;
-        }
-        bool val = payload[1] == 1;
         paper_diag_record(DIAG_CONTROL_SETTING, conn_id, opcode, (payload[0] << 8) | payload[1]);
-        bool old =
-            opcode == CONTROL_OP_SET_AUTOSPIN ? entry->settings.autospin : entry->settings.catch_mode != PGP_CATCH_OFF;
-        bool ok = opcode == CONTROL_OP_SET_AUTOSPIN ? set_device_autospin(payload[0], val)
-                                                    : set_device_autocatch(payload[0], val);
-        // The new value stays applied on a failed write; the error says it will not survive a reboot.
-        if (!ok || (old != val && !write_device_settings_to_nvs(payload[0]))) {
-            status = CONTROL_STATUS_ERR_INTERNAL;
+        status = settings_status(settings_apply_device(
+            payload[0], opcode == CONTROL_OP_SET_AUTOSPIN ? SETTINGS_SPIN : SETTINGS_CATCH, payload[1]));
+        if (status != CONTROL_STATUS_OK)
             break;
-        }
         resp[0] = payload[1];
         resp_len = 1;
         break;
@@ -711,18 +682,10 @@ static void pgp_control_handle_command_write(esp_gatt_if_t gatts_if,
             status = CONTROL_STATUS_ERR_MALFORMED_PAYLOAD;
             break;
         }
-        client_state_t* entry = get_client_state_entry_by_idx(payload[0]);
-        if (entry == NULL || !entry->has_settings) {
-            status = CONTROL_STATUS_ERR_MALFORMED_PAYLOAD;
-            break;
-        }
-        uint8_t old = entry->settings.catch_mode;
         paper_diag_record(DIAG_CONTROL_SETTING, conn_id, opcode, (payload[0] << 8) | payload[1]);
-        if (!set_device_catch_mode(payload[0], payload[1])
-            || (old != payload[1] && !write_device_settings_to_nvs(payload[0]))) {
-            status = CONTROL_STATUS_ERR_INTERNAL;
+        status = settings_status(settings_apply_device(payload[0], SETTINGS_CATCH, payload[1]));
+        if (status != CONTROL_STATUS_OK)
             break;
-        }
         resp[0] = payload[1];
         resp_len = 1;
         break;
@@ -732,16 +695,9 @@ static void pgp_control_handle_command_write(esp_gatt_if_t gatts_if,
             status = CONTROL_STATUS_ERR_MALFORMED_PAYLOAD;
             break;
         }
-        uint8_t old = get_setting_uint8(&global_settings.log_level);
-        if (!set_setting_uint8(&global_settings.log_level, payload[0])) {
-            status = CONTROL_STATUS_ERR_INTERNAL;
+        status = settings_status(settings_apply_global(SETTINGS_LOG_LEVEL, payload[0], true));
+        if (status != CONTROL_STATUS_OK)
             break;
-        }
-        apply_log_level(payload[0]);
-        if (old != payload[0] && !write_global_settings_to_nvs()) {
-            status = CONTROL_STATUS_ERR_INTERNAL;
-            break;
-        }
         resp[0] = payload[0];
         resp_len = 1;
         break;
@@ -751,16 +707,9 @@ static void pgp_control_handle_command_write(esp_gatt_if_t gatts_if,
             status = CONTROL_STATUS_ERR_MALFORMED_PAYLOAD;
             break;
         }
-        bool old = get_setting(&global_settings.led_enabled);
-        if (!set_setting_bool(&global_settings.led_enabled, payload[0] != 0)) {
-            status = CONTROL_STATUS_ERR_INTERNAL;
+        status = settings_status(settings_apply_global(SETTINGS_LEDS, payload[0], true));
+        if (status != CONTROL_STATUS_OK)
             break;
-        }
-        led_output_set_enabled(payload[0] != 0);
-        if (old != (payload[0] != 0) && !write_global_settings_to_nvs()) {
-            status = CONTROL_STATUS_ERR_INTERNAL;
-            break;
-        }
         resp[0] = payload[0];
         resp_len = 1;
         break;

@@ -28,6 +28,11 @@ Local changes include these items:
 - Parser and scheduler tests.
 - Numeric diagnostic events for prompts, settings, and response decisions.
 - A disconnect-all operation and the legacy BLE advertising API.
+- Shared settings operations for physical buttons and companion commands.
+- Retry of settings writes after a failed write or commit.
+- Lifetime count writes across disconnects and cleanup when a phone is forgotten.
+- Phone records available for retry after failed erase or index writes.
+- Companion diagnostics without authentication keys, challenges, or nonces.
 
 The PGPemu provisioning operation stays in the protocol code.
 The default firmware loads the shared credential set.

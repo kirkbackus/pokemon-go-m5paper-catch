@@ -206,7 +206,35 @@ static void test_write_single_device_slot(void) {
     assert(!write_device_settings_to_nvs(5));
 }
 
+static void test_dirty_settings_survive_failed_nvs_writes(void) {
+    nvs_mem_reset();
+    init_global_settings();
+    global_settings_ready();
+    global_settings.dirty = true;
+    nvs_mem_fail_commit = 1;
+    assert(!write_global_settings_to_nvs() && global_settings.dirty);
+    nvs_mem_fail_commit = 0;
+    assert(write_global_settings_to_nvs() && !global_settings.dirty);
+
+    memset(g_slots, 0, sizeof(g_slots));
+    client_state_t *entry = &g_slots[0];
+    memcpy(entry->remote_bda, BDA_A, sizeof(BDA_A));
+    entry->has_settings = true;
+    entry->settings.mutex = xSemaphoreCreateMutex();
+    entry->settings.catch_mode = PGP_CATCH_NEW_ONLY;
+    assert(set_device_autocatch(0, true) && entry->settings.dirty);
+    nvs_mem_fail_set = 1;
+    assert(!write_device_settings_to_nvs(0) && entry->settings.dirty);
+    nvs_mem_fail_commit = 1;
+    assert(!write_device_settings_to_nvs(0) && entry->settings.dirty);
+    nvs_mem_fail_commit = 0;
+    assert(write_device_settings_to_nvs(0) && !entry->settings.dirty);
+    DeviceSettings loaded = {0};
+    assert(read_stored_device_settings(BDA_A, &loaded) && loaded.catch_mode == PGP_CATCH_ALL);
+}
+
 int main(void) {
+    test_dirty_settings_survive_failed_nvs_writes();
     test_device_key_fits_nvs_and_differs();
     test_session_keys_round_trip_and_clear();
     test_erase_device_data_clears_one_address();

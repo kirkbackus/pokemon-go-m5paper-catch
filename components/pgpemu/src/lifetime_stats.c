@@ -10,15 +10,16 @@
 #include <string.h>
 
 typedef struct {
-    bool used;
+    bool used, connected;
     uint16_t conn_id;
     esp_bd_addr_t bda;
     uint32_t total[LIFETIME_STAT_COUNT];
     uint8_t unflushed;
 } entry_t;
 
-// No mutex: the LED handler, the disconnect path and the Control Service handlers all run on BTC_TASK.
-static entry_t entries[CONFIG_BT_ACL_CONNECTIONS];
+// The protocol mutex serializes callbacks and display maintenance. Keep room for each remembered phone,
+// including failed writes retained after disconnect. Connection IDs are only valid while connected.
+static entry_t entries[KNOWN_DEVICES_MAX];
 
 static void load(const uint8_t* bda, uint32_t total[LIFETIME_STAT_COUNT]) {
     uint8_t blob[LIFETIME_STATS_BLOB_LEN];
@@ -46,8 +47,8 @@ static bool store(const uint8_t* bda, const uint32_t total[LIFETIME_STAT_COUNT])
 }
 
 static entry_t* find_by_conn(uint16_t conn_id) {
-    for (int i = 0; i < CONFIG_BT_ACL_CONNECTIONS; i++) {
-        if (entries[i].used && entries[i].conn_id == conn_id) {
+    for (int i = 0; i < KNOWN_DEVICES_MAX; i++) {
+        if (entries[i].used && entries[i].connected && entries[i].conn_id == conn_id) {
             return &entries[i];
         }
     }
@@ -55,7 +56,7 @@ static entry_t* find_by_conn(uint16_t conn_id) {
 }
 
 static entry_t* find_by_bda(const uint8_t* bda) {
-    for (int i = 0; i < CONFIG_BT_ACL_CONNECTIONS; i++) {
+    for (int i = 0; i < KNOWN_DEVICES_MAX; i++) {
         if (entries[i].used && memcmp(entries[i].bda, bda, sizeof(esp_bd_addr_t)) == 0) {
             return &entries[i];
         }
@@ -70,10 +71,17 @@ static entry_t* create(uint16_t conn_id) {
         || !known_devices_contains(client->remote_bda)) {
         return NULL;
     }
-    for (int i = 0; i < CONFIG_BT_ACL_CONNECTIONS; i++) {
+    entry_t *pending = find_by_bda(client->remote_bda);
+    if (pending) {
+        pending->connected = true;
+        pending->conn_id = conn_id;
+        return pending;
+    }
+    for (int i = 0; i < KNOWN_DEVICES_MAX; i++) {
         if (!entries[i].used) {
             memset(&entries[i], 0, sizeof(entries[i]));
             entries[i].used = true;
+            entries[i].connected = true;
             entries[i].conn_id = conn_id;
             memcpy(entries[i].bda, client->remote_bda, sizeof(esp_bd_addr_t));
             load(entries[i].bda, entries[i].total);
@@ -85,14 +93,13 @@ static entry_t* create(uint16_t conn_id) {
 
 // A failed write keeps the count pending, so the next trigger retries it.
 static void flush(entry_t* e) {
-    if (e->unflushed == 0) {
-        return;
-    }
-    if (store(e->bda, e->total)) {
+    if (e->unflushed && store(e->bda, e->total)) {
         e->unflushed = 0;
-    } else {
+    } else if (e->unflushed) {
         ESP_LOGW(LIFETIME_TAG, "[%d] writing lifetime stats failed", e->conn_id);
     }
+    if (!e->unflushed && !e->connected)
+        e->used = false;
 }
 
 void lifetime_stats_add(uint16_t conn_id, lifetime_stat_t kind) {
@@ -107,7 +114,9 @@ void lifetime_stats_add(uint16_t conn_id, lifetime_stat_t kind) {
         return;
     }
     e->total[kind]++;
-    if (++e->unflushed >= LIFETIME_FLUSH_EVERY) {
+    if (e->unflushed < LIFETIME_FLUSH_EVERY)
+        ++e->unflushed;
+    if (e->unflushed >= LIFETIME_FLUSH_EVERY) {
         flush(e);
     }
 }
@@ -115,17 +124,23 @@ void lifetime_stats_add(uint16_t conn_id, lifetime_stat_t kind) {
 void lifetime_stats_release(uint16_t conn_id) {
     entry_t* e = find_by_conn(conn_id);
     if (e != NULL) {
+        e->connected = false;
         flush(e);
-        e->used = false;
     }
 }
 
 void lifetime_stats_flush_all(void) {
-    for (int i = 0; i < CONFIG_BT_ACL_CONNECTIONS; i++) {
+    for (int i = 0; i < KNOWN_DEVICES_MAX; i++) {
         if (entries[i].used) {
             flush(&entries[i]);
         }
     }
+}
+
+void lifetime_stats_forget(const uint8_t *bda) {
+    entry_t *entry = find_by_bda(bda);
+    if (entry)
+        memset(entry, 0, sizeof(*entry));
 }
 
 void lifetime_stats_get(const uint8_t* bda,

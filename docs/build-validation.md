@@ -12,10 +12,90 @@ The firmware image is `.pio/build/papercolor/firmware.bin`.
 | Test | Result |
 | --- | --- |
 | Firmware compilation | `PASS`, ESP-IDF 5.4.0 and Xtensa GCC 14.2.0 |
-| Native tests | 21 test suites: `PASS`, November 29, 2026 |
+| Native tests | 22 test suites: `PASS`, November 29, 2026, with completed persistence fixes |
 | Python tests | 20 tests: `PASS`, November 29, 2026 |
-| C/C++ format checks | `PASS`, two changed files |
+| C/C++ formatting | New files and changed lines formatted |
 | Renderer tests | 22 example screens and 330 input combinations: `PASS` |
+
+### Final source checks
+
+The completed 0.8.2 source passed compilation and all automated checks on November 29, 2026.
+This includes shared settings actions, diagnostic redaction, pending lifetime writes, and retries after failed Forget or eviction operations.
+
+| Check | Local record |
+| --- | --- |
+| Firmware compilation | `.cache/complete-firmware-build.log` |
+| Native tests | `.cache/complete-firmware-native.log` |
+| Python tests | `.cache/complete-firmware-python.log` |
+| Renderer tests | `.cache/complete-firmware-renderer.log` |
+| Firmware image data | `.cache/complete-firmware-image.json` |
+
+The final application image has 1,323,792 bytes and this SHA-256:
+
+```text
+5bfb283dbfda103510f94b176d3a8753734cad7083616f379ad1b2f70f82595b
+```
+
+The USB record below applies to an earlier image.
+The final persistence fixes still need the [device tests](hardware-validation.md).
+
+### Code review fixes
+
+The earlier 0.8.2 source with review fixes compiled on November 29, 2026.
+All 22 native test suites and 20 Python tests passed.
+The compilation log is `.cache/build-review-fixes.log`.
+The native test log is `.cache/native-review-fixes.log`.
+
+The USB test installed this image on the PaperColor through COM4 on November 29, 2026.
+All four images passed flash hash verification.
+The startup ELF hash matched the compiled image.
+The firmware confirmed operation after 60 seconds.
+The 75-second observation contained no panic or error-level log messages.
+
+The startup log showed PaperColor detection and a successful PSRAM test.
+Bluetooth advertising, the display task, LEDs, and audio initialized correctly.
+The device selected its saved credential set and loaded one remembered phone.
+The export contained 2,036 events and retained all 2,027 records from the previous export.
+The dropped-record, storage-error, and read-error counters were zero.
+
+Three warnings occurred during startup.
+The crash-report loader removed an invalid saved dump.
+The firmware used default global settings because that namespace was absent, as in the previous installation log.
+The PHY regenerated calibration data after a checksum mismatch, then Bluetooth advertising started correctly.
+This USB test did not include game operation.
+
+| Local record | File |
+| --- | --- |
+| Firmware image data | `.cache/papercolor-review-fixes-image.json` |
+| USB upload | `.cache/papercolor-review-fixes-upload.log` |
+| Startup log | `.cache/papercolor-review-fixes-boot.log` |
+| Device test results | `.cache/papercolor-review-fixes-flash-result.json` |
+| Export before installation | `.cache/diagnostics/before-review-fixes.jsonl` |
+| Export after installation | `.cache/diagnostics/after-review-fixes.jsonl` |
+
+The installed application has 1,323,744 bytes and this SHA-256:
+
+```text
+a269c148ef8f84ee06934421790bb23956666524b9eda9d37af4a70602d92621
+```
+
+The regression tests cover these conditions:
+
+- Companion client-state output excludes session keys, challenges, and nonces.
+- Connection-limit changes update advertising, including after a failed save.
+- Shared button and companion operations cancel queued responses when disabled.
+- Repeated setting commands retry failed writes until the save succeeds.
+- A change from new Pokémon only to all Pokémon saves the complete catch mode.
+- Failed lifetime-count writes remain available after disconnect and connection ID reuse.
+- Pending totals continue after reconnection and cannot return after a phone is forgotten or evicted.
+- Failed phone-record writes, including renames, retry on the next touch.
+
+The final source checks also cover failed data erasure during eviction and failed index writes while forgetting a phone.
+Both operations keep the phone record available for retry after these failures.
+
+The screen rendering code has no changes.
+
+### Previous installation
 
 The image measurements below identify the November 27, 2026 device installation.
 The [source checkout test](#source-checkout-test) gives the November 29, 2026 compilation results.

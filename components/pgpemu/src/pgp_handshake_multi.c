@@ -69,6 +69,8 @@ client_state_t* get_client_state_entry(uint16_t conn_id) {
 }
 
 client_state_t* get_client_state_entry_by_idx(int i) {
+    if (i < 0 || i >= MAX_CONNECTIONS)
+        return NULL;
     if (conn_id_map[i] != 0xffff) {
         return &client_states[i];
     }
@@ -293,13 +295,7 @@ size_t dump_client_states_format(char* buf, size_t buf_len) {
                 get_setting_log_value(&entry->settings.autospin),
                 get_setting_uint8(&entry->settings.catch_mode));
         }
-        buf_writer_append_hex(&writer, "state_0_nonce", entry->state_0_nonce, sizeof(entry->state_0_nonce));
-        buf_writer_append_hex(&writer, "the_challenge", entry->the_challenge, sizeof(entry->the_challenge));
-        buf_writer_append_hex(&writer, "main_nonce", entry->main_nonce, sizeof(entry->main_nonce));
-        buf_writer_append_hex(&writer, "outer_nonce", entry->outer_nonce, sizeof(entry->outer_nonce));
-        buf_writer_append_hex(&writer, "session_key", entry->session_key, sizeof(entry->session_key));
-        buf_writer_append_hex(
-            &writer, "reconnect_challenge", entry->reconnect_challenge, sizeof(entry->reconnect_challenge));
+        // This formatter is returned over the companion service. Never include authentication material.
     }
     return buf_writer_len(&writer);
 }

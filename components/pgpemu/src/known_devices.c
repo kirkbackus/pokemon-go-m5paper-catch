@@ -4,6 +4,7 @@
 #include "esp_gap_ble_api.h"
 #include "esp_log.h"
 #include "log_tags.h"
+#include "lifetime_stats.h"
 #include "nvs_helper.h"
 #include "pgp_handshake_multi.h"
 
@@ -15,11 +16,12 @@ typedef struct {
     esp_bd_addr_t bda;  // all zero: free slot
     uint32_t seq;
     char name[KNOWN_DEVICE_NAME_LEN];
+    bool dirty;
 } record_t;
 
 static const char NAMESPACE[] = "known_devs";
 
-// No mutex: touch and the Control Service handlers both run on BTC_TASK.
+// The protocol mutex serializes touch, Control Service handlers, and display snapshots.
 static record_t table[KNOWN_DEVICES_MAX];
 
 static bool is_free(const record_t* r) {
@@ -67,6 +69,7 @@ static void make_key(char key[4], int i) {
 }
 
 static bool save_slot(int i) {
+    table[i].dirty = true;
     uint8_t blob[BLOB_LEN];
     memcpy(blob, table[i].bda, 6);
     put_seq_le(blob + 6, table[i].seq);
@@ -82,7 +85,10 @@ static bool save_slot(int i) {
         nvs_safe_close(handle);
         return false;
     }
-    return nvs_commit_and_close(KNOWN_DEVICES_TAG, handle, key);
+    bool saved = nvs_commit_and_close(KNOWN_DEVICES_TAG, handle, key);
+    if (saved)
+        table[i].dirty = false;
+    return saved;
 }
 
 void known_devices_init(void) {
@@ -133,8 +139,11 @@ static bool erase_device(const uint8_t* bda) {
     esp_bd_addr_t addr;
     memcpy(addr, bda, sizeof(addr));
     bool erased = erase_device_data(addr);
+    if (!erased)
+        return false;
+    lifetime_stats_forget(addr);
     esp_ble_remove_bond_device(addr);
-    return erased;
+    return true;
 }
 
 void known_devices_touch(const uint8_t* bda) {
@@ -145,6 +154,8 @@ void known_devices_touch(const uint8_t* bda) {
     uint32_t top = highest_seq();
     int i = find(bda);
     if (i >= 0 && table[i].seq == top) {
+        if (table[i].dirty && !save_slot(i))
+            ESP_LOGW(KNOWN_DEVICES_TAG, "saving record %d failed", i);
         return;
     }
     if (i < 0) {
@@ -158,6 +169,7 @@ void known_devices_touch(const uint8_t* bda) {
             ESP_LOGI(KNOWN_DEVICES_TAG, "evicting least recently seen record %d", i);
             if (!erase_device(table[i].bda)) {
                 ESP_LOGW(KNOWN_DEVICES_TAG, "erasing the evicted record's data failed");
+                return;
             }
         }
         memset(&table[i], 0, sizeof(table[i]));
@@ -228,7 +240,13 @@ known_devices_result_t known_devices_forget(const uint8_t* bda) {
     if (!erase_device(table[i].bda)) {
         return KNOWN_DEVICES_INTERNAL;
     }
+    record_t previous = table[i];
     memset(&table[i], 0, sizeof(table[i]));
+    if (!save_slot(i)) {
+        // Keep the address available for retry until its index record is also erased.
+        table[i] = previous;
+        return KNOWN_DEVICES_INTERNAL;
+    }
     ESP_LOGI(KNOWN_DEVICES_TAG, "forgot record %d", i);
-    return save_slot(i) ? KNOWN_DEVICES_OK : KNOWN_DEVICES_INTERNAL;
+    return KNOWN_DEVICES_OK;
 }

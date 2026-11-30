@@ -10,9 +10,11 @@ from generate_shared_credentials import generate
 
 ROOT = Path(__file__).resolve().parents[1]
 PC = ROOT / "components" / "pgpemu" / "src" / "pc"
-SUITES = ["adv_state", "autobutton", "battery", "config_storage", "config_secrets", "crash_report",
-          "forget_pairings", "handshake_multi", "known_devices", "led_pattern", "pgp_control_protocol",
-          "pgp_ota", "settings", "stats", "write_lengths"]
+SUITES = [
+    "adv_state", "autobutton", "battery", "config_storage", "config_secrets", "crash_report",
+    "forget_pairings", "handshake_multi", "known_devices", "led_pattern", "lifetime_stats",
+    "pgp_control_protocol", "pgp_ota", "settings", "stats", "write_lengths",
+]
 
 
 def main():

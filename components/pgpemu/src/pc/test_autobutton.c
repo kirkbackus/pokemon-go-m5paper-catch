@@ -181,7 +181,29 @@ void pgp_control_emit_event(pgp_event_t e, uint16_t c) {
 }
 #include "../pgp_led_handler.c"
 
+// Exercise the same settings operations used by physical buttons and companion commands.
+client_state_t *get_client_state_entry_by_idx(int i) { return i >= 0 && i < 4 ? &clients[i] : NULL; }
+int get_max_connections(void) { return 4; }
+bool write_device_settings_to_nvs(uint8_t slot) {
+    clients[slot].settings.dirty = false;
+    return true;
+}
+bool write_global_settings_to_nvs(void) {
+    global_settings.dirty = false;
+    return true;
+}
+bool write_devices_settings_to_nvs(void) { return true; }
+void advertise_if_needed(void) {}
+void led_output_set_enabled(bool enabled) { (void)enabled; }
+void log_levels_debug(void) {}
+void log_levels_info(void) {}
+void log_levels_verbose(void) {}
+#include "../settings.c"
+#include "../settings_actions.c"
+
 static void packet(uint16_t conn, const uint8_t *data, size_t len) {
+    if (!clients[conn].settings.mutex)
+        clients[conn].settings.mutex = xSemaphoreCreateMutex();
     clients[conn].has_settings = true;
     clients[conn].settings.catch_mode = PGP_CATCH_ALL;
     clients[conn].settings.autospin = true;
@@ -284,6 +306,34 @@ static void test_send_failure_has_no_catch_context(void) {
     assert(!autobutton_catch_waiting(0));
 }
 
+static void test_settings_cancel_pending_actions_for_commands_and_buttons(void) {
+    for (unsigned action = 0; action < 2; ++action) {
+        // Spin off through the companion operation, then through the button broadcast.
+        PACKET(0, LED_POKESTOP_IN_RANGE);
+        PACKET(1, LED_POKESTOP_IN_RANGE);
+        clients[0].cert_state = PGP_CERT_DONE;
+        clients[1].cert_state = PGP_CERT_FRESH;
+        if (action == 0)
+            assert(settings_apply_device(0, SETTINGS_SPIN, 0) == SETTINGS_OK);
+        else {
+            unsigned count;
+            assert(settings_toggle_connected(SETTINGS_SPIN, &count) == SETTINGS_OK && count == 1);
+        }
+        advance_to(now_us + 3000 * MS);
+        assert(fired_n == 1 && fired[0] == 1); // Other phone remains active.
+        reset();
+    }
+    PACKET(0, LED_POKEMON_IN_RANGE);
+    assert(settings_apply_device(0, SETTINGS_CATCH, PGP_CATCH_OFF) == SETTINGS_OK);
+    advance_to(now_us + 3000 * MS);
+    assert(fired_n == 0);
+    catch_attempt(0);
+    PACKET(0, LED_BALLS_EMPTY);
+    assert(autobutton_catch_waiting(0));
+    assert(settings_apply_device(0, SETTINGS_CATCH, PGP_CATCH_ALL) == SETTINGS_OK);
+    assert(!autobutton_catch_waiting(0));
+}
+
 static bool diagnostic_has(uint16_t event, uint32_t b) {
     for (unsigned i = 0; i < diagnostic_count; ++i)
         if (diagnostic_events[i].event == event && diagnostic_events[i].b == b)
@@ -325,6 +375,8 @@ int main(void) {
     test_inactive_connection_skipped();
     reset();
     test_timer_start_failure();
+    reset();
+    test_settings_cancel_pending_actions_for_commands_and_buttons();
     reset();
     test_backoff_escalates_and_caps();
     reset();

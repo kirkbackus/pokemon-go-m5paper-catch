@@ -13,8 +13,8 @@ The [test records](../../../../docs/build-validation.md) give the results for ea
    python tools/test_native.py
    ```
 
-The [test program](../../../../tools/test_native.py) compiles 21 native test suites.
-The 15 protocol suites use the PGPemu test data.
+The [test program](../../../../tools/test_native.py) compiles 22 native test suites.
+The 16 protocol suites use the PGPemu test data.
 The six application suites examine refresh timing, Xtensa crash data, credential selection, diagnostic storage, LED feedback, and audio cues.
 
 The compiler is Clang or GCC.
@@ -37,6 +37,11 @@ Each test supplies functions for external operations, such as timers and GATT tr
 `test_autobutton.c` uses the packet parser and button scheduler together.
 Its cases include cooldown intervals, queued presses, enabled spins, and phone isolation.
 The cases also examine diagnostic reasons for skipped, queued, canceled, and sent responses.
+The settings cases examine shared button operations, companion commands, queued-response cancellation, and failed-save retries.
+`test_lifetime_stats.c` examines failed writes, connection ID reuse, reconnections, forgotten phones, and cache capacity.
+Forget and eviction tests include failed data erasure and failed index writes.
+Repeated touches retry unsaved index records and renamed phones.
+The client-state dump test rejects session keys, challenges, and nonces.
 
 The packets in `fixtures/led_patterns.h` are example data.
 The packets are not records of device traffic.

@@ -32,6 +32,7 @@ int esp_ble_remove_bond_device(unsigned char *bda) {
     remove_bond_calls++;
     return 0;
 }
+void lifetime_stats_forget(const uint8_t *bda) { (void)bda; }
 
 #include "../config_storage.c"
 #include "../known_devices.c"
@@ -110,6 +111,31 @@ static void test_zero_address_is_ignored(void) {
     known_devices_touch(zero);
     list(buf);
     assert(buf[0] == 0);
+}
+
+static void test_failed_new_record_save_retries_on_latest_touch(void) {
+    esp_bd_addr_t a;
+    addr(a, 1);
+    reset();
+    nvs_mem_fail_set = 1;
+    known_devices_touch(a);
+    assert(known_devices_contains(a));
+    known_devices_touch(a);
+    known_devices_init();
+    assert(known_devices_contains(a) && table[find(a)].seq == 1);
+}
+
+static void test_failed_rename_save_retries_on_latest_touch(void) {
+    esp_bd_addr_t a;
+    addr(a, 1);
+    reset();
+    known_devices_touch(a);
+    nvs_mem_fail_set = 1;
+    assert(known_devices_rename(a, "Updated name", 12) == KNOWN_DEVICES_INTERNAL);
+    known_devices_touch(a);
+    known_devices_init();
+    assert(known_devices_contains(a));
+    assert(strcmp(table[find(a)].name, "Updated name") == 0);
 }
 
 static void test_rename_and_persistence(void) {
@@ -213,6 +239,63 @@ static void test_full_index_evicts_least_recently_seen(void) {
     assert(buf[0] == KNOWN_DEVICES_MAX && listed(buf, 0) == 100);
 }
 
+static void test_failed_eviction_keeps_the_record_and_bond_for_retry(void) {
+    esp_bd_addr_t oldest, incoming;
+    reset();
+    for (uint8_t n = 1; n <= KNOWN_DEVICES_MAX; n++) {
+        addr(incoming, n);
+        known_devices_touch(incoming);
+    }
+    addr(oldest, 1);
+    addr(incoming, 100);
+    nvs_mem_fail_commit = 1;
+    known_devices_touch(incoming);
+    assert(known_devices_contains(oldest) && !known_devices_contains(incoming));
+    assert(remove_bond_calls == 0);
+    nvs_mem_fail_commit = 0;
+    known_devices_touch(incoming);
+    assert(!known_devices_contains(oldest) && known_devices_contains(incoming));
+    assert(remove_bond_calls == 1 && memcmp(removed_bond, oldest, 6) == 0);
+    known_devices_init();
+    assert(!known_devices_contains(oldest) && known_devices_contains(incoming));
+}
+
+static void test_failed_eviction_index_save_retries_on_latest_touch(void) {
+    esp_bd_addr_t oldest, incoming;
+    reset();
+    for (uint8_t n = 1; n <= KNOWN_DEVICES_MAX; n++) {
+        addr(incoming, n);
+        known_devices_touch(incoming);
+    }
+    addr(oldest, 1);
+    addr(incoming, 100);
+    nvs_mem_fail_set = 1; // Eviction erasure succeeds, but its replacement index record cannot be saved.
+    known_devices_touch(incoming);
+    assert(!known_devices_contains(oldest) && known_devices_contains(incoming));
+    assert(remove_bond_calls == 1);
+    known_devices_touch(incoming);
+    known_devices_init();
+    assert(!known_devices_contains(oldest) && known_devices_contains(incoming));
+    assert(table[find(incoming)].seq == KNOWN_DEVICES_MAX + 1);
+}
+
+static void test_failed_forget_keeps_the_address_available_for_retry(void) {
+    esp_bd_addr_t a;
+    addr(a, 1);
+    reset();
+    known_devices_touch(a);
+    nvs_mem_fail_commit = 1;
+    assert(known_devices_forget(a) == KNOWN_DEVICES_INTERNAL);
+    assert(known_devices_contains(a) && remove_bond_calls == 0);
+    nvs_mem_fail_commit = 0;
+    nvs_mem_fail_set = 1; // Data erasure succeeds, but saving the empty index record fails.
+    assert(known_devices_forget(a) == KNOWN_DEVICES_INTERNAL);
+    assert(known_devices_contains(a));
+    assert(known_devices_forget(a) == KNOWN_DEVICES_OK);
+    known_devices_init();
+    assert(!known_devices_contains(a));
+}
+
 static void test_connected_record_is_not_evicted(void) {
     uint8_t buf[KNOWN_DEVICES_LIST_MAX_LEN];
     esp_bd_addr_t a;
@@ -258,10 +341,15 @@ int main(void) {
     test_empty();
     test_touch_orders_most_recent_first();
     test_touch_of_latest_writes_nothing();
+    test_failed_new_record_save_retries_on_latest_touch();
+    test_failed_rename_save_retries_on_latest_touch();
     test_zero_address_is_ignored();
     test_rename_and_persistence();
     test_forget();
     test_full_index_evicts_least_recently_seen();
+    test_failed_eviction_keeps_the_record_and_bond_for_retry();
+    test_failed_eviction_index_save_retries_on_latest_touch();
+    test_failed_forget_keeps_the_address_available_for_retry();
     test_connected_record_is_not_evicted();
     test_list_needs_room();
     test_contains();

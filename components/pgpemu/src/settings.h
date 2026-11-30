@@ -13,6 +13,9 @@ typedef struct {
     // any read/write must lock this
     SemaphoreHandle_t mutex;
 
+    // Runtime changes stay dirty until an NVS commit succeeds.
+    bool dirty;
+
     // set how many client connections are allowed at the same time
     uint8_t target_active_connections;
 
@@ -34,6 +37,8 @@ typedef struct {
     // any read/write must lock this
     SemaphoreHandle_t mutex;
 
+    bool dirty;
+
     esp_bd_addr_t bda;
 
     // gotcha functions
@@ -43,6 +48,7 @@ typedef struct {
 
 void init_global_settings();
 void global_settings_ready();
+// Runtime primitives. User actions go through settings_actions.h for effects and persistence.
 bool toggle_setting(bool* var);
 bool toggle_device_autospin(uint8_t c);
 bool toggle_device_autocatch(uint8_t c);

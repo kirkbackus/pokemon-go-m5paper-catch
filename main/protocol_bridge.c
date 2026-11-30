@@ -20,6 +20,7 @@
 #include "pgp_ota.h"
 #include "secrets.h"
 #include "settings.h"
+#include "settings_actions.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "freertos/semphr.h"
@@ -162,39 +163,23 @@ void paper_protocol_action(paper_action_t action) {
     } else if (action == PAPER_TOGGLE_RADIO) {
         if (PGP_VALID()) {
             bool enabled = !get_setting(&global_settings.advertising_enabled);
-            set_setting_bool(&global_settings.advertising_enabled, enabled);
+            settings_result_t result = settings_apply_global(SETTINGS_ADVERTISING, enabled, false);
             lifetime_stats_flush_all();
-            if (!enabled)
+            if (result == SETTINGS_OK && !enabled)
                 pgp_disconnect();
-            advertise_if_needed();
             snprintf(notice, sizeof(notice), "%s",
-                     enabled ? "Ready to pair again" : "Paused; hold C to resume");
+                     result != SETTINGS_OK ? "Could not save; please retry"
+                     : enabled             ? "Ready to pair again"
+                                           : "Paused; hold C to resume");
         }
     } else {
-        int count = 0;
-        bool all_on = true;
-        for (int i = 0; i < get_max_connections(); ++i) {
-            client_state_t *c = get_client_state_entry_by_idx(i);
-            if (!c || c->cert_state != PGP_CERT_DONE)
-                continue;
-            count++;
-            all_on &=
-                action == PAPER_TOGGLE_CATCH ? c->settings.catch_mode == PGP_CATCH_ALL : c->settings.autospin;
-        }
+        unsigned count;
+        settings_result_t result =
+            settings_toggle_connected(action == PAPER_TOGGLE_CATCH ? SETTINGS_CATCH : SETTINGS_SPIN, &count);
         if (!count)
             snprintf(notice, sizeof(notice), "Connect in Pokemon GO first");
-        for (int i = 0; i < get_max_connections(); ++i) {
-            client_state_t *c = get_client_state_entry_by_idx(i);
-            if (!c || c->cert_state != PGP_CERT_DONE)
-                continue;
-            bool ok = action == PAPER_TOGGLE_CATCH ? set_device_autocatch(i, !all_on)
-                                                   : set_device_autospin(i, !all_on);
-            if (all_on)
-                purge_action_button_queue(c->conn_id,
-                                          action == PAPER_TOGGLE_CATCH ? PGP_BUTTON_CATCH : PGP_BUTTON_SPIN);
-            if (!ok || !write_device_settings_to_nvs(i))
-                snprintf(notice, sizeof(notice), "Could not save; please retry");
-        }
+        if (result != SETTINGS_OK)
+            snprintf(notice, sizeof(notice), "Could not save; please retry");
     }
     xSemaphoreGiveRecursive(protocol_mutex);
 }

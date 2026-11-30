@@ -4,6 +4,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+// Runtime callers hold the protocol mutex.
 // Order is the same in RAM, NVS (u32 LE each) and on the wire.
 typedef enum {
     LIFETIME_CAUGHT,
@@ -20,10 +21,12 @@ typedef enum {
 
 // Counts one event for the phone on conn_id. Ignored when the phone is not in the Known Devices index.
 void lifetime_stats_add(uint16_t conn_id, lifetime_stat_t kind);
-// Writes the pending counts of conn_id to NVS and drops its entry; conn_id values get reused.
+// Detaches conn_id; failed writes remain indexed by phone address for retry.
 void lifetime_stats_release(uint16_t conn_id);
 void lifetime_stats_flush_all(void);
-// Fills the lifetime totals (RAM if connected and counted, else NVS) and this connection's session counts.
+// Discards RAM totals after a successful forget/eviction, so retries cannot restore erased data.
+void lifetime_stats_forget(const uint8_t *bda);
+// Fills lifetime totals (including pending detached writes) and this connection's session counts.
 void lifetime_stats_get(const uint8_t* bda,
     uint32_t total[LIFETIME_STAT_COUNT],
     uint16_t session[LIFETIME_STAT_COUNT],

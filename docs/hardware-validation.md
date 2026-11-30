@@ -17,6 +17,12 @@ The user accepted the sound volume of 200.
 
 The user accepted the 0.8.2 button color marks on November 29, 2026.
 
+An earlier 0.8.2 image with code review fixes passed USB installation and startup checks on November 29, 2026.
+The firmware confirmed operation after 60 seconds, and the diagnostic recorder reported no errors or dropped records.
+All 2,027 records from the previous export remained available.
+The [test records](build-validation.md#code-review-fixes) identify the installed image and startup warnings.
+The final source checks include further persistence fixes that still need device tests.
+
 Hardware tests stay necessary for version 0.8.2 with an empty credential store.
 Tests for cooldown timing, multiple phones, battery data, and power consumption also stay necessary.
 

@@ -22,6 +22,24 @@ This mutex prevents changes to client records during access.
 The code releases the mutex before screen operations, panel waits, or PMIC transactions.
 The button scheduler uses different critical sections for data that the timer task also uses.
 
+## Settings operations
+
+`components/pgpemu/src/settings_actions.{h,c}` applies setting changes for physical buttons and companion commands.
+The callers hold the protocol mutex.
+The shared operations validate values, cancel queued responses, reset catch cooldowns, and save changed settings.
+Connection-limit changes also update Bluetooth advertising.
+Button broadcasts apply the same operation to each active game phone.
+Companion toggles also save their result.
+
+`settings.c` provides runtime access to setting values.
+Runtime changes stay marked as unsaved until all NVS writes and the commit succeed.
+A repeated command retries an unsaved value, even when the runtime value already matches.
+A failed save keeps the requested runtime behavior and returns an error.
+The physical Bluetooth pause remains temporary unless a subsequent operation saves the global settings.
+
+The companion client-state dump contains connection state and setting values.
+It excludes session keys, challenges, and nonces.
+
 ## Credential selection
 
 `main/paper_credentials.c` selects the credential set after NVS initialization.
@@ -201,6 +219,15 @@ The bond limit in `sdkconfig.defaults` is 15 phones.
 The firmware saves pending lifetime data after 16 counted events.
 Snapshot maintenance also saves this data approximately each minute.
 Disconnection and controlled restarts cause more writes.
+After a failed disconnect write, RAM keeps the pending totals by phone address.
+The cache has capacity for all 15 remembered phones.
+Connection ID reuse does not replace these pending totals.
+Periodic maintenance retries the writes, and a reconnecting phone continues from its pending totals.
+Forgetting or evicting a phone also removes its pending totals.
+If data erasure fails, eviction keeps the remembered phone, bond, and pending totals for retry.
+If the final index write fails while forgetting one phone, the address stays available for another attempt.
+New and renamed phone records stay marked as unsaved after failed index writes.
+A later touch retries the write without changing recency.
 Sudden power loss can remove pending counts.
 
 The function to forget one phone removes its lifetime counts.

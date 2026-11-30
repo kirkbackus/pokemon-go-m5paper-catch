@@ -139,6 +139,7 @@ bool read_stored_device_settings(esp_bd_addr_t bda, DeviceSettings* out_settings
     // Set defaults
     out_settings->catch_mode = PGP_CATCH_ALL;
     out_settings->autospin = 1;
+    out_settings->dirty = false;
     memcpy(out_settings->bda, bda, sizeof(esp_bd_addr_t));
 
     // Create mutex if not already created
@@ -212,9 +213,12 @@ bool write_global_settings_to_nvs() {
     err = nvs_set_u8(global_settings_handle, KEY_LED_ENABLED, global_settings.led_enabled ? 1 : 0);
     all_ok = all_ok && nvs_write_check(CONFIG_STORAGE_TAG, err, KEY_LED_ENABLED);
 
+    bool saved =
+        nvs_commit_and_close(CONFIG_STORAGE_TAG, global_settings_handle, "global_settings") && all_ok;
+    if (saved)
+        global_settings.dirty = false;
     mutex_release(global_settings.mutex);
-
-    return nvs_commit_and_close(CONFIG_STORAGE_TAG, global_settings_handle, "global_settings") && all_ok;
+    return saved;
 }
 
 // concatenates the given two strings and hash them so it fits in the nvs key space (15 char).
@@ -286,10 +290,11 @@ bool write_device_settings_to_nvs(uint8_t slot) {
         all_ok = false;
     }
 
-    // give it back in any of the following cases
+    bool committed = nvs_commit_and_close(CONFIG_STORAGE_TAG, device_settings_handle, "device_settings");
+    if (committed && all_ok)
+        entry->settings.dirty = false;
     mutex_release(entry->settings.mutex);
-
-    if (!nvs_commit_and_close(CONFIG_STORAGE_TAG, device_settings_handle, "device_settings")) {
+    if (!committed) {
         ESP_LOGE(CONFIG_STORAGE_TAG, "[%d] commit failed", entry->conn_id);
         paper_diag_record(DIAG_SETTINGS_SAVED, entry->conn_id, slot, 0);
         return false;

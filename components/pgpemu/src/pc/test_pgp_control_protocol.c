@@ -9,6 +9,7 @@
 #include "../led_output.h"
 #include "../pgp_autobutton.h"
 #include "../pgp_gap.h"
+#include "../pgp_handshake_multi.h"
 #include "esp_core_dump.h"
 #include "esp_gap_ble_api.h"
 #include "esp_timer.h"
@@ -30,6 +31,7 @@ static bool sent_confirm;
 static uint16_t sent_handle;
 static int sent_count, advertise_calls, reset_secrets_ok = 1, save_ok = 1;
 static int global_writes, device_writes, device_write_slot;
+static unsigned canceled_spins[16], reset_catches[16];
 
 int esp_ble_gatts_create_attr_tab(const esp_gatts_attr_db_t *db, esp_gatt_if_t i, uint8_t n, uint8_t inst) {
     (void)db, (void)i, (void)n, (void)inst;
@@ -57,6 +59,10 @@ int esp_ble_gap_disconnect(unsigned char *bda) {
 void advertise_if_needed(void) { advertise_calls++; }
 adv_state_t pgp_adv_get_state(void) { return (adv_state_t)2; }
 void purge_button_queue_for_connection(uint16_t c) { (void)c; }
+void purge_action_button_queue(uint16_t conn, pgp_button_kind_t kind) {
+    assert(kind == PGP_BUTTON_SPIN && conn < 16);
+    ++canceled_spins[conn];
+}
 bool clear_device_session(esp_bd_addr_t bda) {
     (void)bda;
     return true;
@@ -71,11 +77,15 @@ int esp_ble_remove_bond_device(unsigned char *bda) {
 }
 bool write_global_settings_to_nvs(void) {
     global_writes++;
+    if (save_ok)
+        global_settings.dirty = false;
     return save_ok;
 }
 bool write_device_settings_to_nvs(uint8_t slot) {
     device_writes++;
     device_write_slot = slot;
+    if (save_ok)
+        get_client_state_entry_by_idx(slot)->settings.dirty = false;
     return save_ok;
 }
 bool write_devices_settings_to_nvs(void) { return true; }
@@ -140,8 +150,12 @@ void log_levels_verbose(void) {}
 #include "../pgp_control.c"
 #include "../pgp_handshake_multi.c"
 #include "../pgp_ota.c"
-void autobutton_reset_catch_backoff(uint16_t conn_id) { (void)conn_id; }
+void autobutton_reset_catch_backoff(uint16_t conn_id) {
+    assert(conn_id < 16);
+    ++reset_catches[conn_id];
+}
 #include "../settings.c"
+#include "../settings_actions.c"
 #include "../stats.c"
 
 void paper_game_event(pgp_event_t type, uint16_t conn_id) {
@@ -167,6 +181,8 @@ static void reset(void) {
     led_enabled_calls = 0;
     sent_count = advertise_calls = global_writes = device_writes = 0;
     sent_len = 0;
+    memset(canceled_spins, 0, sizeof(canceled_spins));
+    memset(reset_catches, 0, sizeof(reset_catches));
     save_ok = reset_secrets_ok = write_secrets_ok = pgp_valid = 1;
     write_secrets_calls = 0;
     nvs_mem_reset();
@@ -529,10 +545,17 @@ static void test_toggle_device_payload(void) {
     assert(sent[0] == CONTROL_STATUS_ERR_MALFORMED_PAYLOAD);
 
     pgp_control_on_conf(0);
+    cmd1(CONTROL_OP_TOGGLE_AUTOSPIN, 0, 1); // Empty slot is not a successful toggle off.
+    assert(sent[0] == CONTROL_STATUS_ERR_MALFORMED_PAYLOAD && device_writes == 0);
+    pgp_control_on_conf(0);
     client_state_t *e = get_or_create_client_state_entry(1);
     e->has_settings = true;
     cmd1(CONTROL_OP_TOGGLE_AUTOSPIN, 0, 1);
     assert(sent[0] == CONTROL_STATUS_OK && sent_len == 3 && sent[2] == 1 && e->settings.autospin);
+    pgp_control_on_conf(0);
+    save_ok = 0;
+    cmd1(CONTROL_OP_TOGGLE_AUTOSPIN, 0, 1);
+    assert(sent[0] == CONTROL_STATUS_ERR_INTERNAL && !e->settings.autospin && e->settings.dirty);
 }
 
 static void cmd2(uint8_t op, uint8_t a, uint8_t b) {
@@ -708,6 +731,133 @@ static void test_set_reports_persist_failure(void) {
     pgp_control_on_conf(0);
     cmd2(CONTROL_OP_SET_AUTOSPIN, 0, 1);
     assert(sent_len == 2 && sent[0] == CONTROL_STATUS_ERR_INTERNAL && e->settings.autospin);
+}
+
+static void test_settings_retry_until_the_save_succeeds(void) {
+    const struct {
+        uint8_t op, value;
+        int with_arg;
+    } globals[] = {{CONTROL_OP_SET_LOG_LEVEL, 3, 1},
+                   {CONTROL_OP_SET_MAX_CONNECTIONS, 3, 1},
+                   {CONTROL_OP_ADVERTISE_STOP, 0, 0},
+                   {CONTROL_OP_SET_LED_ENABLED, 0, 1}};
+    for (unsigned i = 0; i < sizeof(globals) / sizeof(globals[0]); ++i) {
+        reset();
+        save_ok = 0;
+        for (int attempt = 1; attempt <= 2; ++attempt) {
+            cmd1(globals[i].op, globals[i].value, globals[i].with_arg);
+            assert(sent[0] == CONTROL_STATUS_ERR_INTERNAL && global_writes == attempt);
+            assert(global_settings.dirty);
+            pgp_control_on_conf(0);
+        }
+        save_ok = 1;
+        cmd1(globals[i].op, globals[i].value, globals[i].with_arg);
+        assert(sent[0] == CONTROL_STATUS_OK && global_writes == 3 && !global_settings.dirty);
+        pgp_control_on_conf(0);
+        cmd1(globals[i].op, globals[i].value, globals[i].with_arg);
+        assert(sent[0] == CONTROL_STATUS_OK && global_writes == 3);
+    }
+    const uint8_t devices[] = {CONTROL_OP_SET_AUTOSPIN, CONTROL_OP_SET_AUTOCATCH, CONTROL_OP_SET_CATCH_MODE};
+    for (unsigned i = 0; i < sizeof(devices); ++i) {
+        reset();
+        client_state_t *entry = get_or_create_client_state_entry(1);
+        entry->has_settings = true;
+        uint8_t value = devices[i] == CONTROL_OP_SET_CATCH_MODE ? PGP_CATCH_NEW_ONLY : 1;
+        save_ok = 0;
+        for (int attempt = 1; attempt <= 2; ++attempt) {
+            cmd2(devices[i], 0, value);
+            assert(sent[0] == CONTROL_STATUS_ERR_INTERNAL && device_writes == attempt &&
+                   entry->settings.dirty);
+            pgp_control_on_conf(0);
+        }
+        save_ok = 1;
+        cmd2(devices[i], 0, value);
+        assert(sent[0] == CONTROL_STATUS_OK && device_writes == 3 && !entry->settings.dirty);
+        pgp_control_on_conf(0);
+        cmd2(devices[i], 0, value);
+        assert(sent[0] == CONTROL_STATUS_OK && device_writes == 3);
+    }
+}
+
+static void test_boolean_catch_command_saves_new_only_to_all(void) {
+    reset();
+    client_state_t *entry = get_or_create_client_state_entry(1);
+    entry->has_settings = true;
+    entry->settings.catch_mode = PGP_CATCH_NEW_ONLY;
+    cmd2(CONTROL_OP_SET_AUTOCATCH, 0, 1);
+    assert(sent[0] == CONTROL_STATUS_OK && entry->settings.catch_mode == PGP_CATCH_ALL && device_writes == 1);
+    pgp_control_on_conf(0);
+    cmd2(CONTROL_OP_SET_AUTOCATCH, 0, 1);
+    assert(sent[0] == CONTROL_STATUS_OK && device_writes == 1);
+}
+
+static void test_connection_target_reconciles_advertising_even_when_save_fails(void) {
+    reset();
+    active_connections = 1;
+    cmd1(CONTROL_OP_SET_MAX_CONNECTIONS, 3, 1);
+    assert(sent[0] == CONTROL_STATUS_OK && advertise_calls == 1);
+    pgp_control_on_conf(0);
+    save_ok = 0;
+    cmd1(CONTROL_OP_SET_MAX_CONNECTIONS, 1, 1);
+    assert(sent[0] == CONTROL_STATUS_ERR_INTERNAL && advertise_calls == 2);
+    assert(global_settings.target_active_connections == 1);
+}
+
+static void test_buttons_and_commands_share_device_operations(void) {
+    reset();
+    unsigned count;
+    assert(settings_toggle_connected(SETTINGS_SPIN, &count) == SETTINGS_OK && count == 0);
+    for (int i = 0; i < 3; ++i) {
+        client_state_t *entry = get_or_create_client_state_entry(i + 1);
+        entry->has_settings = true;
+        entry->cert_state = i < 2 ? PGP_CERT_DONE : PGP_CERT_FRESH;
+        entry->settings.autospin = true;
+        entry->settings.catch_mode = PGP_CATCH_ALL;
+    }
+    assert(settings_toggle_connected(SETTINGS_SPIN, &count) == SETTINGS_OK && count == 2);
+    assert(device_writes == 2 && canceled_spins[1] == 1 && canceled_spins[2] == 1);
+    assert(!get_client_state_entry(1)->settings.autospin && get_client_state_entry(3)->settings.autospin);
+    cmd2(CONTROL_OP_SET_AUTOSPIN, 0, 1);
+    pgp_control_on_conf(0);
+    cmd1(CONTROL_OP_TOGGLE_AUTOSPIN, 0, 1);
+    assert(sent[0] == CONTROL_STATUS_OK && sent[2] == 0 && canceled_spins[1] == 2);
+    assert(device_writes == 4);
+    pgp_control_on_conf(0);
+    assert(settings_toggle_connected(SETTINGS_CATCH, &count) == SETTINGS_OK);
+    assert(reset_catches[1] == 1 && reset_catches[2] == 1);
+    cmd2(CONTROL_OP_SET_AUTOCATCH, 0, 1);
+    assert(sent[0] == CONTROL_STATUS_OK && reset_catches[1] == 2);
+
+    // A failed save on one phone must not prevent applying the broadcast to the others.
+    save_ok = 0;
+    assert(settings_toggle_connected(SETTINGS_SPIN, &count) == SETTINGS_FAILED && count == 2);
+    assert(get_client_state_entry(1)->settings.autospin && get_client_state_entry(2)->settings.autospin);
+    assert(get_client_state_entry(1)->settings.dirty && get_client_state_entry(2)->settings.dirty);
+}
+
+static void test_client_dump_excludes_authentication_material(void) {
+    reset();
+    for (int i = 0; i < get_max_connections(); ++i) {
+        client_state_t *entry = get_or_create_client_state_entry(i);
+        memset(entry->session_key, 0xa5, sizeof(entry->session_key));
+        memset(entry->reconnect_challenge, 0xa5, sizeof(entry->reconnect_challenge));
+        memset(entry->state_0_nonce, 0xa5, sizeof(entry->state_0_nonce));
+        memset(entry->the_challenge, 0xa5, sizeof(entry->the_challenge));
+        memset(entry->main_nonce, 0xa5, sizeof(entry->main_nonce));
+        memset(entry->outer_nonce, 0xa5, sizeof(entry->outer_nonce));
+    }
+    char full_dump[4096];
+    dump_client_states_format(full_dump, sizeof(full_dump));
+    const char *forbidden[] = {"session_key:", "reconnect_challenge:", "state_0_nonce:", "the_challenge:",
+                               "main_nonce:",  "outer_nonce:",         "a5a5a5a5"};
+    cmd1(CONTROL_OP_GET_CLIENT_STATES, 0, 0);
+    assert(sent[0] == CONTROL_STATUS_OK && sent_len < sizeof(sent));
+    sent[sent_len] = 0;
+    for (unsigned i = 0; i < sizeof(forbidden) / sizeof(forbidden[0]); ++i) {
+        assert(!strstr(full_dump, forbidden[i]));
+        assert(!strstr((char *)sent + 2, forbidden[i]));
+    }
+    assert(strstr(full_dump, "conn_id=0 cert_state=") && strstr(full_dump, "conn_id=3 cert_state="));
 }
 
 typedef struct {
@@ -1023,6 +1173,11 @@ static void test_credential_export_is_disabled(void) {
 }
 
 int main(void) {
+    test_settings_retry_until_the_save_succeeds();
+    test_boolean_catch_command_saves_new_only_to_all();
+    test_connection_target_reconciles_advertising_even_when_save_fails();
+    test_buttons_and_commands_share_device_operations();
+    test_client_dump_excludes_authentication_material();
     test_credential_export_is_disabled();
     test_reset_lifetime_stats_zeroes_totals_and_keeps_session();
     test_restart_flushes_pending_lifetime_counts();
