@@ -1,5 +1,10 @@
 # Paper Catch
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/brand/paper-catch-logo-on-dark.svg">
+  <img src="assets/brand/paper-catch-logo.svg" alt="Paper Catch logo" width="460">
+</picture>
+
 Paper Catch is firmware for the **M5Stack PaperColor (C151)**.
 It automatically catches Pokémon with Poké Balls and spins PokéStops.
 The screen shows session and lifetime counts, catch rate, and battery data.
