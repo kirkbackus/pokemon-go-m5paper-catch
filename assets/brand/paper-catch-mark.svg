@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title description">
+  <title id="title">Paper Catch</title>
+  <desc id="description">A folded paper corner and catch-ball silhouette composed from vector paths.</desc>
+<g stroke-linecap="round" stroke-linejoin="round">
+  <path d="M256 72H344L440 168V256A184 184 0 0 1 256 440A184 184 0 0 1 72 256A184 184 0 0 1 256 72Z" fill="#FFF9EE"/>
+  <path d="M256 72H344L440 168V256H72A184 184 0 0 1 256 72Z" fill="#D94F3F"/>
+  <path d="M344 72V168H440Z" fill="#ECE1CB"/>
+  <path d="M344 72V168H440" fill="none" stroke="#202B29" stroke-width="18"/>
+  <path d="M72 256H440" fill="none" stroke="#202B29" stroke-width="24"/>
+  <circle cx="256" cy="256" r="52" fill="#202B29"/>
+  <circle cx="256" cy="256" r="30" fill="#FFF9EE"/>
+  <path d="M256 72H344L440 168V256A184 184 0 0 1 256 440A184 184 0 0 1 72 256A184 184 0 0 1 256 72Z" fill="none" stroke="#202B29" stroke-width="24"/>
+</g>
+</svg>

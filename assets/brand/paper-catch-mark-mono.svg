@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title description">
+  <title id="title">Paper Catch</title>
+  <desc id="description">A one-color version with transparent paper cutouts.</desc>
+<defs>
+  <clipPath id="lower-half"><path d="M60 268H452V452H60Z"/></clipPath>
+  <mask id="paper-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+    <path d="M256 72H344L440 168V256A184 184 0 0 1 256 440A184 184 0 0 1 72 256A184 184 0 0 1 256 72Z" fill="white" stroke="white" stroke-width="24" stroke-linejoin="round"/>
+    <circle cx="256" cy="256" r="172" fill="black" clip-path="url(#lower-half)"/>
+    <circle cx="256" cy="256" r="52" fill="white"/>
+    <circle cx="256" cy="256" r="30" fill="black"/>
+    <path d="M353 103V159H409Z" fill="black" stroke-linejoin="round"/>
+  </mask>
+</defs>
+<path d="M0 0H512V512H0Z" fill="#202B29" mask="url(#paper-cut)"/>
+</svg>
