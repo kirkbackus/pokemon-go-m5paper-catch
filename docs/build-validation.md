@@ -1,7 +1,7 @@
 # Test records
 
 The first project tests occurred on November 25, 2026.
-The latest firmware compilation record is from December 2, 2026.
+The latest firmware compilation record is from December 3, 2026.
 These records identify results at the time of each test.
 
 ## Current results
@@ -12,14 +12,48 @@ The firmware image is `.pio/build/papercolor/firmware.bin`.
 | Test | Result |
 | --- | --- |
 | Firmware compilation | `PASS`, ESP-IDF 5.4.0 and Xtensa GCC 14.2.0 |
-| Native tests | 23 test suites: `PASS`, December 2, 2026 |
+| Native tests | 23 test suites: `PASS`, December 3, 2026 |
 | Python tests | 21 tests: `PASS`, December 2, 2026 |
 | C/C++ formatting | New files and changed lines formatted |
-| Renderer tests | 22 example screens and 330 input combinations: `PASS` |
-| USB installation and startup | Current power image: `PASS`, December 2, 2026 |
+| Renderer tests | 22 screens, 330 boundary combinations, and 1,166 content comparisons: `PASS`, December 3, 2026 |
+| USB installation and startup | December 2 power image: `PASS` |
 | Speaker standby and saved mute setting | Device checks: `PASS`, December 2, 2026 |
 | Sound, button feedback, and screen response | User observations: `PASS`, December 2, 2026 |
 | Live game connection and catches | Three accepted catch responses: `PASS`, December 2, 2026 |
+
+### Unchanged screen updates, December 3, 2026
+
+The latest source compares displayed content with the last drawn snapshot and options before requesting another panel refresh.
+The comparison includes formatted status text, selected counts, battery text, controls, and the session or lifetime view.
+An unchanged or reverted request does not change the last refresh time.
+The first frame, 35-second minimum, five-minute routine interval, and panel BUSY guard retain their previous behavior.
+
+The connected status shows elapsed connection minutes.
+Changes to that text remain visible changes, so a normal connected screen can still refresh every five minutes.
+Hidden fields and changes to counts outside the selected view do not cause an extra refresh.
+
+Firmware compilation and all 23 native suites passed.
+Renderer tests passed 22 preview scenes, 330 boundary combinations, and 1,166 comparisons against actual rendered pixels.
+The 22 preview images were pixel-identical to images from the previous renderer.
+Formatting and `git diff --check` passed.
+
+| Check | Local record |
+| --- | --- |
+| Firmware compilation | `.cache/build-unchanged-screen.log` |
+| Native tests | `.cache/native-unchanged-screen.log` |
+| Renderer and content comparisons | `.cache/ui-unchanged-screen.log` |
+| Firmware image and source fingerprints | `.cache/unchanged-screen/image.json` |
+| Saved application image | `.cache/unchanged-screen/firmware.bin` |
+
+The application image has 1,337,840 bytes and this SHA-256:
+
+```text
+75e42cc6baab155a7894825a3498f825d79cf682dbd25268a86e16e3ace5b9b9
+```
+
+This image has not been installed on the PaperColor.
+The December 2 records below apply to the previously installed image.
+Device tests and current measurements remain necessary before a battery-runtime statement for this change.
 
 ### Power image device checks, December 2, 2026
 

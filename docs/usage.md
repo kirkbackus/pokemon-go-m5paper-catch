@@ -46,6 +46,8 @@ The status text gives the number of phones in a cooldown.
 Count and battery updates normally use a 5-minute interval.
 Button inputs and status changes can cause an earlier update.
 The minimum interval between screen updates is 35 seconds.
+After the first frame, unchanged content does not cause another refresh.
+The displayed connection minutes count as content, so an otherwise idle connected screen can still update every five minutes.
 A panel refresh takes approximately 15 to 30 seconds.
 Bluetooth, buttons, LEDs, and audio continue to operate during refreshes.
 

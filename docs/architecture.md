@@ -198,7 +198,12 @@ The minimum interval is 35 seconds.
 
 The policy examines the panel BUSY state before a refresh.
 The code does not call `waitDisplay()`.
-An unchanged screen without a game connection does not cause an update.
+`paper_ui::same_content()` compares current visible content with the last drawn snapshot and display options.
+The comparison uses the renderer's status, battery, and control labels, plus the selected counts and view.
+Hidden fields do not cause a refresh.
+The displayed connection minutes remain visible content and can cause routine updates.
+An unchanged screen does not cause an update, including while connected or after a repeated button request.
+A change that returns to the last drawn content clears the pending request without changing the last refresh time.
 The panel refresh does not stop Bluetooth or button input.
 
 ## Catch cooldown

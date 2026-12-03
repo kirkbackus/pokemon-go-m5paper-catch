@@ -52,11 +52,71 @@ double white_ring(const Surface &c) {
         }
     return static_cast<double>(filled) / total;
 }
+struct Scene {
+    paper_snapshot_t snapshot;
+    Options options;
+};
+static void test_content_comparison(const std::vector<Scene> &scenes) {
+    unsigned comparisons = 0;
+    for (const auto &scene : scenes) {
+        Surface original;
+        render(original, scene.snapshot, scene.options);
+        auto verify = [&](const paper_snapshot_t &other, const Options &options) {
+            Surface candidate;
+            render(candidate, other, options);
+            const bool identical = original.pixels == candidate.pixels;
+            assert(same_content(scene.snapshot, scene.options, other, options) == identical);
+            assert(same_content(other, options, scene.snapshot, scene.options) == identical);
+            ++comparisons;
+        };
+        auto snapshot_change = [&](auto change) {
+            auto other = scene.snapshot;
+            change(other);
+            verify(other, scene.options);
+        };
+        auto option_change = [&](auto change) {
+            auto options = scene.options;
+            change(options);
+            verify(scene.snapshot, options);
+        };
+        verify(scene.snapshot, scene.options);
+        snapshot_change([](auto &s) { s.credentials = !s.credentials; });
+        snapshot_change([](auto &s) { s.paused = !s.paused; });
+        snapshot_change([](auto &s) { s.advertising = !s.advertising; });
+        snapshot_change([](auto &s) { s.pairing = !s.pairing; });
+        snapshot_change([](auto &s) { ++s.session.caught; });
+        snapshot_change([](auto &s) { ++s.session.fled; });
+        snapshot_change([](auto &s) { ++s.session.spins; });
+        snapshot_change([](auto &s) { ++s.lifetime.caught; });
+        snapshot_change([](auto &s) { ++s.lifetime.fled; });
+        snapshot_change([](auto &s) { ++s.lifetime.spins; });
+        snapshot_change([](auto &s) { ++s.connected_seconds; });
+        snapshot_change([](auto &s) { s.connected_seconds += 60; });
+        for (uint8_t value = 0; value <= 4; ++value) {
+            snapshot_change([=](auto &s) { s.connections = value; });
+            snapshot_change([=](auto &s) { s.warning = value; });
+            snapshot_change([=](auto &s) { s.catch_waiting = value; });
+            snapshot_change([=](auto &s) { s.catch_mode = value; });
+            snapshot_change([=](auto &s) { s.spin_mode = value; });
+        }
+        for (const char *notice : {"", "Connect in Pokemon GO first", "Ready to pair again",
+                                   "Update window open for 2 minutes", "Could not save; please retry"})
+            snapshot_change([=](auto &s) { std::snprintf(s.notice, sizeof(s.notice), "%s", notice); });
+        option_change([](auto &o) { o.lifetime = !o.lifetime; });
+        option_change([](auto &o) { o.charging = !o.charging; });
+        option_change([](auto &o) { o.startup_error = !o.startup_error; });
+        for (int battery : {-5, -1, 0, 9, 82, 100, 101})
+            option_change([=](auto &o) { o.battery = battery; });
+    }
+    std::printf("Display content comparison: %u pixel comparisons passed.\n", comparisons);
+}
 int main(int argc, char **argv) {
     const auto output = argc > 1 ? std::filesystem::path(argv[1]) : std::filesystem::path();
     if (!output.empty())
         std::filesystem::create_directories(output);
+    std::vector<Scene> scenes;
     auto check = [&](const char *name, const paper_snapshot_t &s, const Options &o = Options{}) {
+        scenes.push_back({s, o});
         Surface c;
         render(c, s, o);
         if (!output.empty())
@@ -142,5 +202,6 @@ int main(int argc, char **argv) {
                     render(c, s, {lifetime, battery, true});
                 }
     }
+    test_content_comparison(scenes);
     return 0;
 }

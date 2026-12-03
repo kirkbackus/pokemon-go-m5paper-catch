@@ -83,6 +83,8 @@ A Bluetooth pause disconnects the phones and stops advertising.
 
 Counts and battery normally update every **5 minutes**, with at least **35 seconds** between screen updates.
 A button input or status change can cause an earlier update.
+The firmware skips updates when the displayed content is unchanged.
+Changes to the displayed connection minutes still cause normal updates.
 A panel refresh takes approximately **15 to 30 seconds**.
 Bluetooth and buttons continue to operate during refreshes.
 

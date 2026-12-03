@@ -107,6 +107,12 @@ void rounded(Canvas &c, int x, int y, int w, int h, uint32_t color, int r = 8) {
         c.fill_rect(x + inset, y + h - 1 - row, w - inset * 2, 1, color);
     }
 }
+void battery_text(char (&value)[20], const Options &o) {
+    if (o.battery < 0)
+        std::snprintf(value, sizeof(value), "—%%");
+    else
+        std::snprintf(value, sizeof(value), "%d%%%s", std::min(100, o.battery), o.charging ? " +" : "");
+}
 void heading(Canvas &c, const Options &o) {
     c.fill_rect(0, 0, width, height, white);
     c.fill_rect(0, 0, width, 88, red);
@@ -122,10 +128,7 @@ void heading(Canvas &c, const Options &o) {
     circle(c, 42, 46, 4, white);
     text(c, "Paper Catch", 70, 46, 27, white);
     char battery[20];
-    if (o.battery < 0)
-        std::snprintf(battery, sizeof(battery), "—%%");
-    else
-        std::snprintf(battery, sizeof(battery), "%d%%%s", std::min(100, o.battery), o.charging ? " +" : "");
+    battery_text(battery, o);
     text(c, battery, 376, 46, 18, white, 2);
     c.fill_rect(0, 88, width, 80, yellow);
     c.fill_rect(144, 0, 112, 12, yellow);
@@ -175,6 +178,9 @@ void metric(Canvas &c, uint32_t value, int center, const uint8_t *icon, uint32_t
 }
 const char *mode(const paper_snapshot_t &s, uint8_t value) {
     return !s.connections ? "—" : value == 1 ? "ON" : value == 0 ? "OFF" : "MIXED";
+}
+const char *catch_label(const paper_snapshot_t &s) {
+    return s.connections && s.catch_waiting ? "WAIT" : mode(s, s.catch_mode);
 }
 void control(Canvas &c, int x, uint32_t color, const uint8_t *icon, const char *value) {
     rounded(c, x, 424, 170, 64, color);
@@ -237,6 +243,29 @@ Status status(const paper_snapshot_t &s, bool startup_error) {
         set("Ready to pair", "Pokémon GO · Settings > Accessory Devices", blue);
     return result;
 }
+bool same_content(const paper_snapshot_t &a, const Options &oa, const paper_snapshot_t &b,
+                  const Options &ob) {
+    char battery_a[20], battery_b[20];
+    battery_text(battery_a, oa);
+    battery_text(battery_b, ob);
+    if (std::strcmp(battery_a, battery_b) || oa.startup_error != ob.startup_error)
+        return false;
+    if (oa.startup_error)
+        return true;
+    const Status sa = status(a), sb = status(b);
+    if (sa.color != sb.color || std::strcmp(sa.title, sb.title) || std::strcmp(sa.detail, sb.detail) ||
+        a.credentials != b.credentials)
+        return false;
+    if (!a.credentials)
+        return true;
+    if (oa.lifetime != ob.lifetime || a.paused != b.paused)
+        return false;
+    const auto &ca = oa.lifetime ? a.lifetime : a.session;
+    const auto &cb = ob.lifetime ? b.lifetime : b.session;
+    return ca.caught == cb.caught && ca.fled == cb.fled && ca.spins == cb.spins &&
+           std::strcmp(catch_label(a), catch_label(b)) == 0 &&
+           std::strcmp(mode(a, a.spin_mode), mode(b, b.spin_mode)) == 0;
+}
 void render(Canvas &c, const paper_snapshot_t &s, const Options &o) {
     heading(c, o);
     const Status strip = status(s, o.startup_error);
@@ -271,7 +300,7 @@ void render(Canvas &c, const paper_snapshot_t &s, const Options &o) {
     metric(c, n.fled, 112, assets::fled_32, red);
     metric(c, n.spins, 288, assets::stop_32, blue);
     c.fill_rect(200, 380, 1, 32, black);
-    control(c, 24, green, assets::ball_24, s.connections && s.catch_waiting ? "WAIT" : mode(s, s.catch_mode));
+    control(c, 24, green, assets::ball_24, catch_label(s));
     control(c, 206, blue, assets::stop_24, mode(s, s.spin_mode));
     footer(c, s, o);
 }

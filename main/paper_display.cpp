@@ -24,9 +24,9 @@ class DisplayCanvas : public paper_ui::Canvas {
         M5.Display.fillRect(x, y, w, h, color);
     }
 };
-void render(const paper_snapshot_t &s) {
+void render(const paper_snapshot_t &s, const paper_ui::Options &options) {
     DisplayCanvas canvas;
-    paper_ui::render(canvas, s, {lifetime, battery, charging, false});
+    paper_ui::render(canvas, s, options);
     M5.Display.display(); // Starts an asynchronous refresh; never waitDisplay().
 }
 bool status_changed(const paper_snapshot_t &a, const paper_snapshot_t &b) {
@@ -41,11 +41,13 @@ void display_task(void *) {
     ESP_LOGI("paper", "Display refresh: routine %lu s, status/button minimum %lu s",
              static_cast<unsigned long>(RefreshPolicy::periodic_ms / 1000),
              static_cast<unsigned long>(RefreshPolicy::minimum_ms / 1000));
-    paper_snapshot_t state = {}, previous = {};
+    paper_snapshot_t state = {}, previous = {}, drawn_state = {};
+    paper_ui::Options drawn_options;
     uint32_t sample_at = 0, battery_at = 0;
     AudioMuteHold audio_hold;
     for (;;) {
         const uint32_t now = now_ms();
+        bool check_content = !refresh.drawn;
         M5.update();
         bool action = false;
         if (M5.BtnA.wasClicked()) {
@@ -87,32 +89,32 @@ void display_task(void *) {
             paper_protocol_snapshot(&state);
             if (status_changed(state, previous))
                 refresh.request_soon();
-            if (memcmp(&state.session, &previous.session, sizeof(state.session)) ||
-                memcmp(&state.lifetime, &previous.lifetime, sizeof(state.lifetime)))
-                refresh.dirty = true;
             previous = state;
             sample_at = now;
+            check_content = true;
         }
         if (!refresh.drawn || now - battery_at >= 30000) {
             int p = M5.Power.getBatteryLevel();
-            if (p != battery)
-                refresh.dirty = true;
             battery = p;
             const bool next_charging = M5.Power.isCharging();
-            if (next_charging != charging)
-                refresh.dirty = true;
             charging = next_charging;
             paper_battery_update(battery, M5.Power.getBatteryVoltage());
             battery_at = now;
+            check_content = true;
         }
         paper_led_set_status(paper_status_led_enabled(), state.credentials, state.connections, state.paused,
                              state.catch_waiting);
-        if (refresh.due(now, M5.Display.displayBusy(), state.connections > 0)) {
+        const paper_ui::Options options = {lifetime, battery, charging, false};
+        if (check_content)
+            refresh.update_dirty(!paper_ui::same_content(state, options, drawn_state, drawn_options));
+        if (refresh.due(now, M5.Display.displayBusy())) {
             paper_diag_record(DIAG_DISPLAY, DIAG_NO_CONNECTION,
                               state.catch_mode | (state.spin_mode << 8) | (lifetime << 16),
                               state.connections | (state.catch_waiting << 8) | (state.warning << 16) |
                                   (state.paused << 24));
-            render(state);
+            render(state, options);
+            drawn_state = state;
+            drawn_options = options;
             refresh.committed(now_ms());
         }
         vTaskDelay(pdMS_TO_TICKS(20));

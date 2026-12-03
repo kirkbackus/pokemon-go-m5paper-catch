@@ -23,5 +23,7 @@ struct Status {
     uint32_t color;
 };
 Status status(const paper_snapshot_t &s, bool startup_error = false);
+// Compare the content that the renderer displays, including formatted status text.
+bool same_content(const paper_snapshot_t &a, const Options &oa, const paper_snapshot_t &b, const Options &ob);
 void render(Canvas &canvas, const paper_snapshot_t &snapshot, const Options &options = {});
 } // namespace paper_ui

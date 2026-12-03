@@ -9,13 +9,18 @@ struct RefreshPolicy {
     bool dirty = true;
     bool urgent = false;
     uint32_t last = 0;
-    bool due(uint32_t now, bool busy, bool active) const {
+    bool due(uint32_t now, bool busy) const {
         if (busy)
             return false;
         if (!drawn)
             return true;
         const uint32_t age = now - last;
-        return age >= minimum_ms && (urgent || (age >= periodic_ms && (dirty || active)));
+        return dirty && age >= minimum_ms && (urgent || age >= periodic_ms);
+    }
+    void update_dirty(bool changed) {
+        dirty = !drawn || changed;
+        if (!dirty)
+            urgent = false;
     }
     void request_soon() {
         dirty = true;

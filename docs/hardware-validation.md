@@ -124,6 +124,10 @@ The usual refresh policy also applies to button C.
 
 ## Refresh and response
 
+The December 3 unchanged-content changes passed host tests and compilation but still need installation and device checks.
+Use real count, battery, or status changes when checking routine refresh intervals.
+The normal connected status shows elapsed minutes, which count as changes.
+
 1. Monitor a minimum of three panel refreshes.
 2. Make sure that usual updates use an interval of 5 minutes.
 3. Make sure that all updates obey the minimum interval of 35 seconds.
@@ -132,6 +136,18 @@ The usual refresh policy also applies to button C.
 6. Make sure that Bluetooth continues to operate.
 7. Make sure that no watchdog reset occurs.
 8. Make sure that the next screen image shows the applicable state.
+
+### Unchanged content
+
+1. Keep the displayed counts, battery, charging indication, and status unchanged for more than five minutes.
+2. Make sure that no extra `display` journal event occurs.
+3. Cause a visible change.
+4. Make sure that the next eligible update displays the new content.
+5. Immediately after a refresh, press C twice within the 35-second minimum interval.
+6. With other displayed content unchanged, make sure that the reverted view does not cause another refresh.
+
+For a connected test, use a stable status that does not show changing connection minutes, such as a warning.
+Changes to connection minutes must still update the normal connected status.
 
 ## Catch cooldown
 
