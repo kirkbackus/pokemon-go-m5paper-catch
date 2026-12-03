@@ -79,11 +79,22 @@ The BLE Battery Service uses cached PMIC data.
 
 The firmware enables the internal speaker.
 The microphone, external displays, RTC, and IMU stay disabled.
-Active Bluetooth keeps the ESP awake.
-No battery-runtime measurement is available.
+The firmware disables power to the unused microSD slot after M5Unified initialization.
+
+`main/app_main.cpp` enables CPU frequency scaling after board initialization.
+The CPU uses 80 MHz when both cores are idle and 160 MHz when tasks have work.
+The APB clock stays at 80 MHz because M5GFX accesses peripheral registers without power management locks.
+Automatic Light-sleep stays disabled.
+If CPU configuration fails, the firmware reports a warning and continues at the SDK startup frequency.
+
+The Bluetooth controller uses modem sleep between radio events.
+The sleep clock uses the main crystal to keep connection timing accurate.
+Bluetooth connection intervals, transmit power, and response timers keep their existing settings.
+Current measurements and game tests are necessary before a battery-runtime or performance statement.
 
 `main/paper_leds.cpp` controls the two RGB LEDs in a task on core 1, at priority 2.
-The task samples LED state each 20 ms independently of screen drawing.
+The task waits for event notifications or the next color transition, pulse end, or response timeout.
+An unchanged status does not wake the task.
 The status LED gives connection state and target flashes.
 The activity LED gives sent responses and game outcomes.
 The global LED brightness value is 255.
@@ -113,6 +124,8 @@ The driver keeps the PaperColor speaker configuration, with 44,100 Hz stereo out
 The callback selects a cue and attempts queue insertion without a wait.
 The callback does not operate the speaker or write NVS.
 The audio task performs speaker calls and setting writes.
+Queue insertion also notifies the audio task.
+The task waits for notifications instead of examining the queues each 50 ms.
 
 `main/audio_feedback.h` contains cue selection, control tones, rate limits, and the A-hold latch.
 Game cues use seven PCM WAV files from `assets/audio/`.
@@ -124,6 +137,13 @@ The queue holds eight game cues and removes cues after two seconds.
 A separate queue holds four sound commands.
 The sound setting uses the `paper_audio` NVS namespace.
 The [audio guide](audio-cues.md) gives the cues, controls, and limits.
+
+`main/audio_power.h` controls speaker standby through the existing driver lifecycle.
+After 10 seconds without audio, the task calls `Speaker.end()` to disable the codec, amplifier, and I2S driver.
+With sound disabled, a 100 ms drain interval protects the final confirmation cue before standby.
+The task also checks that the driver has no active playback.
+A new cue starts the driver and allows at least 60 ms for hardware initialization before playback.
+Failed starts release partial resources, and the next queued cue can retry.
 
 ## Diagnostic journal
 
@@ -139,12 +159,16 @@ The recorder updates the active block until that block is full.
 It then replaces the oldest block.
 
 The usual write interval is 10 seconds.
+The writer waits for a queued record or the next write or health deadline.
 A full block can cause an earlier write, with a minimum interval of one second.
 An export or companion restart can cause more writes.
 The writer retries write errors and keeps pending data in RAM.
 Storage errors do not stop game operation.
 
 The USB task accepts `PCDIAG DUMP` with a request identifier.
+USB receive interrupts wake the task when command bytes arrive.
+Console output keeps its previous bounded behavior.
+If driver installation fails, the task reports a warning and uses the previous polling procedure.
 It gets a journal snapshot with the storage mutex, then releases the mutex before USB output.
 Game callbacks do not wait for USB output.
 The export includes pending RAM records and recorder error counters.

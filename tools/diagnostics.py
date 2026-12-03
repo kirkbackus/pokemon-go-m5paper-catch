@@ -38,7 +38,7 @@ def explain(record):
     if event == "response_timeout":
         return {"action": ACTIONS.get(a, str(a)), "wait_ms": b}
     if event == "led_ready":
-        return {"leds": a, "tick_ms": b}
+        return {"leds": a, "tick_ms": b, **({"event_driven": True} if b == 0 else {})}
     if event == "audio_ready":
         return {"volume": a, "speaker_ready": bool(b & 1), "enabled": bool(b & 2), "storage_ready": bool(b & 4)}
     if event == "audio_cue":
@@ -47,6 +47,8 @@ def explain(record):
         return {"enabled": bool(a), "saved": bool(b)}
     if event == "audio_dropped":
         return {"cue": AUDIO_CUES.get(a, str(a)), "reason": {1: "queue_full", 2: "stale"}.get(b, str(b))}
+    if event == "audio_power":
+        return {"speaker_power": {0: "standby", 1: "awake", 2: "start_failed"}.get(a, str(a))}
     if event == "response_canceled":
         return {"action": ACTIONS.get(a, str(a)), "reason": "queue_purged"}
     if event == "cooldown_start":

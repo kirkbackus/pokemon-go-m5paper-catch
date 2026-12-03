@@ -15,7 +15,16 @@ class LedFeedback {
         bool target_active = false, action_active = false, timeout = false;
         uint16_t timeout_conn = DIAG_NO_CONNECTION;
         uint32_t timeout_kind = 0;
+        uint32_t wait_ms = UINT32_MAX;
     };
+
+    static uint32_t cooldown_blink_wait_ms(uint32_t now) {
+        uint32_t phase = now % 2000;
+        uint32_t wait = (phase < 200 ? 200 : 2000) - phase;
+        // The absolute blink phase resets when the 32-bit clock wraps.
+        uint32_t until_wrap = UINT32_MAX - now;
+        return until_wrap < wait ? until_wrap + 1 : wait;
+    }
 
     void note(uint16_t event, uint16_t conn, uint32_t a, uint32_t b, uint32_t now) {
         if (event == DIAG_GAME_EVENT) {
@@ -89,6 +98,7 @@ class LedFeedback {
         } else {
             result_ = false;
         }
+        frame.wait_ms = next_change_ms(now);
         return frame;
     }
 
@@ -99,6 +109,25 @@ class LedFeedback {
     uint32_t seen_at_ = 0, sent_at_ = 0, result_at_ = 0;
     uint32_t seen_color_ = 0, pending_color_ = 0, result_color_ = 0, waiting_kind_ = 0;
     uint32_t result_duration_ = result_ms;
+
+    uint32_t next_change_ms(uint32_t now) const {
+        uint32_t wait = UINT32_MAX;
+        auto until = [&wait](uint32_t age, uint32_t deadline) {
+            uint32_t left = age >= deadline ? 0 : deadline - age;
+            if (left < wait)
+                wait = left;
+        };
+        if (seen_) {
+            const uint32_t age = now - seen_at_;
+            const uint32_t boundary = age < 250 ? 250 : age < 400 ? 400 : age < 650 ? 650 : seen_ms;
+            until(age, boundary);
+        }
+        if (waiting_)
+            until(now - sent_at_, pending_ ? press_min_ms : reply_timeout_ms);
+        if (result_)
+            until(now - result_at_, result_duration_);
+        return wait;
+    }
 
     void clear_connection(uint16_t conn) {
         if (seen_conn_ == conn)

@@ -10,6 +10,19 @@ The first compilation downloads the specified M5Stack libraries and the ESP-IDF 
 The firmware image is `.pio/build/papercolor/firmware.bin`.
 The [architecture guide](architecture.md#compilation-and-tests) gives toolchain details and the procedure for compilation without PlatformIO.
 
+### SDK configuration changes
+
+ESP-IDF keeps existing values in the generated `sdkconfig.papercolor` file.
+Changes to `sdkconfig.defaults` do not replace those values.
+Before compiling updated power settings in an existing checkout, move `sdkconfig.papercolor` outside the project directory.
+Keep that file if it contains custom configuration.
+The next compilation generates a new configuration from `sdkconfig.defaults`.
+For a compilation without PlatformIO, the generated file is `sdkconfig`.
+
+The power settings enable Bluetooth modem sleep and CPU frequency scaling.
+The CPU maximum is 160 MHz, and the application sets an 80 MHz minimum.
+Automatic Light-sleep stays disabled to preserve peripheral operation.
+
 ## Automated tests
 
 Install the Python packages from `tools/requirements.txt` before these tests.

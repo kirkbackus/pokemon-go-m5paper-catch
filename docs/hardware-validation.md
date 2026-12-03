@@ -5,6 +5,12 @@ The [test records](build-validation.md) give the results for each version.
 The compiled firmware is **0.8.2**.
 The last USB installation with a verification record is **0.8.2**.
 
+The December 2, 2026 USB tests installed the current power image and passed startup, standby, sound-command, and saved-mute checks.
+The user reported clear sound and normal button, LED, and screen response.
+The live game check confirmed a connection and three accepted catch responses, with one catch and two flee outcomes.
+Saved-data partitions stayed unchanged during upload, and the first export retained all 2,031 previous journal records.
+The [power image test record](build-validation.md#power-image-device-checks-december-2-2026) identifies the installed image and remaining measurements.
+
 The user report includes catches and spins with previous firmware.
 The 0.5.0 USB test kept journal records from two boots.
 The export program did not reset the device.
@@ -211,6 +217,48 @@ Sudden power removal can remove pending counts.
 8. Measure the temperature during operation.
 
 Measured data is necessary for a battery-runtime statement.
+
+### Power optimization comparison
+
+Startup checks confirmed the CPU configuration and reported disabled microSD power.
+Current and battery-runtime measurements are still necessary.
+Use the previous firmware and the optimized firmware with the same phone, battery charge, and sound setting.
+Disconnect USB for battery current measurements.
+
+1. Make sure that startup reports `Unused microSD power disabled`.
+2. Make sure that startup reports `CPU power management: idle 80 MHz, active 160 MHz, APB 80 MHz`.
+3. Measure average current during advertising and during a game connection without targets.
+4. Measure average current during catches, spins, sound playback, and screen refreshes.
+5. Compare response timing, successful operations, and connection errors between the two images.
+6. Test reconnection and multiple phones.
+7. Test buttons and sound during a screen refresh.
+8. Compare battery runtime under the same workload.
+
+The generated SDK configuration must contain `CONFIG_PM_ENABLE=y` and `CONFIG_BT_CTRL_MODEM_SLEEP=y`.
+It must also contain `CONFIG_BT_CTRL_LPCLK_SEL_MAIN_XTAL=y`.
+The [development instructions](development.md#sdk-configuration-changes) explain configuration regeneration for existing checkouts.
+
+### Task waits and speaker standby
+
+The December 2 USB checks passed standby, mute persistence, and command tests after port reopening.
+Physical cable reconnection, PokéStop feedback, and current measurements still need tests.
+Use a USB journal export to examine the `audio_power` events.
+
+1. Enable sound.
+2. Wait at least 11 seconds without audio cues.
+3. Make sure that the journal records speaker standby.
+4. Use the USB sound test.
+5. Make sure that the first cue has no click or missing samples.
+6. Compare cue latency and volume with the previous firmware.
+7. Repeat the test after multiple standby cycles.
+8. Disable sound.
+9. Make sure that the final confirmation cue finishes before standby.
+10. Use the USB sound test with sound disabled.
+11. Make sure that the saved sound setting stays disabled.
+12. Test USB commands after cable removal and reconnection.
+13. Test the target flashes, white send indication, outcome colors, and response timeout.
+14. Test the catch cooldown blink and physical button indication.
+15. Do the power comparison again with these source changes.
 
 ## Companion and OTA
 

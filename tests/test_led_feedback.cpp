@@ -95,11 +95,93 @@ static void test_connection_isolation_and_disconnect(void) {
     game(led, PGP_EVENT_POKEMON_IN_RANGE, 3900);
     assert(led.sample(4000).target == LedFeedback::blue);
 }
+static void test_idle_and_transition_deadlines(void) {
+    LedFeedback led;
+    assert(led.sample(0).wait_ms == UINT32_MAX);
+    game(led, PGP_EVENT_POKEMON_IN_RANGE, 0);
+    assert(led.sample(0).wait_ms == 250);
+    assert(led.sample(250).wait_ms == 150);
+    assert(led.sample(400).wait_ms == 250);
+    assert(led.sample(650).wait_ms == 150);
+    assert(led.sample(800).wait_ms == UINT32_MAX);
+    sent(led, 1000);
+    assert(led.sample(1000).wait_ms == 15000);
+    game(led, PGP_EVENT_CAUGHT, 1100);
+    assert(led.sample(1100).wait_ms == 250);
+    auto result = led.sample(1350);
+    assert(result.action == LedFeedback::green && result.wait_ms == 2000);
+    assert(led.sample(3350).wait_ms == UINT32_MAX);
+}
+static void test_event_driven_sampling_matches_continuous_sampling(uint32_t base) {
+    struct Event {
+        uint32_t at;
+        uint16_t event, conn;
+        uint32_t a, b;
+    };
+    const Event events[] = {
+        {0, DIAG_GAME_EVENT, 1, PGP_EVENT_POKEMON_IN_RANGE, 0},
+        {300, DIAG_RESPONSE_SENT, 1, 1, 0},
+        {390, DIAG_GAME_EVENT, 1, PGP_EVENT_CAUGHT, 0},
+        {1000, DIAG_GAME_EVENT, 2, PGP_EVENT_POKESTOP_IN_RANGE, 0},
+        {1100, DIAG_RESPONSE_SENT, 2, 2, 0},
+        {1200, DIAG_GAME_EVENT, 2, PGP_EVENT_ITEMS_RECEIVED, 0},
+        {1500, DIAG_GAME_EVENT, 2, PGP_EVENT_POKEMON_IN_RANGE, 0},
+        {1900, DIAG_GAME_EVENT, 2, PGP_EVENT_GAME_DISCONNECTED, 0},
+        {4000, DIAG_RESPONSE_SENT, 1, 1, 0},
+        {6000, DIAG_GAME_EVENT, 1, PGP_EVENT_POKEMON_IN_RANGE, 0},
+        {21000, DIAG_GAME_EVENT, 1, PGP_EVENT_FLED, 0},
+    };
+    LedFeedback reference, scheduled;
+    LedFeedback::Frame displayed;
+    uint32_t wake_at = 0;
+    size_t index = 0;
+    unsigned continuous_timeouts = 0, scheduled_timeouts = 0;
+    for (uint32_t elapsed = 0; elapsed <= 23001; ++elapsed) {
+        bool notified = false;
+        while (index < sizeof(events) / sizeof(events[0]) && events[index].at == elapsed) {
+            const auto &event = events[index++];
+            reference.note(event.event, event.conn, event.a, event.b, base + elapsed);
+            scheduled.note(event.event, event.conn, event.a, event.b, base + elapsed);
+            notified = true;
+        }
+        const auto expected = reference.sample(base + elapsed);
+        continuous_timeouts += expected.timeout;
+        if (notified || elapsed >= wake_at) {
+            displayed = scheduled.sample(base + elapsed);
+            scheduled_timeouts += displayed.timeout;
+            assert(displayed.wait_ms > 0);
+            wake_at = displayed.wait_ms == UINT32_MAX ? UINT32_MAX : elapsed + displayed.wait_ms;
+        }
+        assert(displayed.target_active == expected.target_active && displayed.target == expected.target);
+        assert(displayed.action_active == expected.action_active && displayed.action == expected.action);
+    }
+    assert(continuous_timeouts == 1 && scheduled_timeouts == 1);
+    assert(displayed.wait_ms == UINT32_MAX);
+}
+static void test_cooldown_blink_across_wrap() {
+    const uint32_t base = UINT32_MAX - 2500;
+    uint32_t wake_at = 0;
+    bool displayed = false;
+    for (uint32_t elapsed = 0; elapsed <= 5000; ++elapsed) {
+        uint32_t now = base + elapsed;
+        if (elapsed >= wake_at) {
+            displayed = now % 2000 < 200;
+            const uint32_t wait = LedFeedback::cooldown_blink_wait_ms(now);
+            assert(wait > 0 && wait <= 1800);
+            wake_at = elapsed + wait;
+        }
+        assert(displayed == (now % 2000 < 200));
+    }
+}
 int main() {
     test_seen_patterns_and_repeated_prompts();
     test_queued_is_not_sent_and_fast_result_keeps_white();
     test_outcomes_and_skipped_responses();
     test_timeout_once_and_wraparound();
     test_connection_isolation_and_disconnect();
-    puts("LED feedback: target, send, result, timeout, and connection checks passed");
+    test_idle_and_transition_deadlines();
+    test_event_driven_sampling_matches_continuous_sampling(0);
+    test_event_driven_sampling_matches_continuous_sampling(UINT32_MAX - 1000);
+    test_cooldown_blink_across_wrap();
+    puts("LED feedback: patterns, deadlines, event-driven sampling, connections, and timer wrap passed");
 }

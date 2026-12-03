@@ -1,4 +1,4 @@
-"""Run protocol fixtures and application refresh, crash, and credential checks.
+"""Run protocol fixtures and application timing, power, crash, and credential checks.
 
 Needs Clang or GCC with a native linker (Visual Studio Build Tools on Windows).
 """
@@ -32,6 +32,7 @@ def main():
     jobs.append(("diag_store", cc, ROOT / "tests" / "test_diag_store.c", "-std=gnu17"))
     jobs.append(("led_feedback", cxx, ROOT / "tests" / "test_led_feedback.cpp", "-std=c++17"))
     jobs.append(("audio_feedback", cxx, ROOT / "tests" / "test_audio_feedback.cpp", "-std=c++17"))
+    jobs.append(("audio_power", cxx, ROOT / "tests" / "test_audio_power.cpp", "-std=c++17"))
     failures = []
     for name, compiler, source, standard in jobs:
         output = build / (name + (".exe" if sys.platform == "win32" else ""))

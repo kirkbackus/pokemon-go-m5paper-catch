@@ -73,6 +73,15 @@ class DiagnosticExportTests(unittest.TestCase):
             diagnostics.save_export(path, records)
             self.assertEqual([json.loads(line) for line in path.read_text().splitlines()], records)
 
+    def test_power_events_and_legacy_led_interval(self):
+        for value, state in ((0, "standby"), (1, "awake"), (2, "start_failed")):
+            self.assertEqual(diagnostics.explain({"event": "audio_power", "a": value, "b": 0}),
+                             {"speaker_power": state})
+        self.assertEqual(diagnostics.explain({"event": "led_ready", "a": 2, "b": 20}),
+                         {"leds": 2, "tick_ms": 20})
+        self.assertEqual(diagnostics.explain({"event": "led_ready", "a": 2, "b": 0}),
+                         {"leds": 2, "tick_ms": 0, "event_driven": True})
+
     def test_usb_control_lines_are_set_before_open(self):
         class Port:
             def __init__(self, **kwargs):

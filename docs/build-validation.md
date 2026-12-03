@@ -1,7 +1,7 @@
 # Test records
 
 The first project tests occurred on November 25, 2026.
-The latest firmware compilation record is from November 29, 2026.
+The latest firmware compilation record is from December 2, 2026.
 These records identify results at the time of each test.
 
 ## Current results
@@ -12,10 +12,144 @@ The firmware image is `.pio/build/papercolor/firmware.bin`.
 | Test | Result |
 | --- | --- |
 | Firmware compilation | `PASS`, ESP-IDF 5.4.0 and Xtensa GCC 14.2.0 |
-| Native tests | 22 test suites: `PASS`, November 29, 2026, with completed persistence fixes |
-| Python tests | 20 tests: `PASS`, November 29, 2026 |
+| Native tests | 23 test suites: `PASS`, December 2, 2026 |
+| Python tests | 21 tests: `PASS`, December 2, 2026 |
 | C/C++ formatting | New files and changed lines formatted |
 | Renderer tests | 22 example screens and 330 input combinations: `PASS` |
+| USB installation and startup | Current power image: `PASS`, December 2, 2026 |
+| Speaker standby and saved mute setting | Device checks: `PASS`, December 2, 2026 |
+| Sound, button feedback, and screen response | User observations: `PASS`, December 2, 2026 |
+| Live game connection and catches | Three accepted catch responses: `PASS`, December 2, 2026 |
+
+### Power image device checks, December 2, 2026
+
+The PaperColor on COM4 received the current power image with SHA-256 `585f4446eda801def918ec49b2249abfe333b53d2497077fc7590be4c07cd6c4`.
+All four flash images passed hash verification.
+A private flash backup contains the previous boot images, saved data, and first application slot.
+The settings and credential partitions were byte-for-byte unchanged between upload and first boot.
+The first export after installation retained all 2,031 records from the previous export.
+
+The 75-second startup observation passed board detection, PSRAM, Bluetooth advertising, display initialization, and audio initialization checks.
+The startup ELF hash matched the tested package.
+The firmware confirmed the image after 60 seconds.
+Startup reported disabled microSD power and CPU configuration for 80 MHz idle, 160 MHz active, and 80 MHz APB.
+The LED task reported event notifications, and USB interrupt input accepted exports and sound commands.
+No panic or error-level log occurred, and all recorder error counters stayed at zero.
+
+The USB demo queued all seven sound effects.
+The user reported clear cues without clicks or clipped starts, plus normal button, LED, and screen response.
+Three repeated unmuted wake cycles returned to standby after 10,149, 10,149, and 10,159 ms from cue submission.
+These intervals include playback time before the 10-second idle interval.
+A physical sound toggle interrupted the first timing trial.
+The repeated trials kept sound enabled and passed.
+
+The mute confirmation and muted sound test both finished before standby.
+The saved mute setting survived a controlled restart, and that restart produced no ready cue.
+A USB sound test succeeded six seconds after restart, within the initial screen refresh interval.
+USB commands also succeeded after closing and reopening the port.
+The tests restored the original enabled sound setting.
+No speaker start failure occurred.
+
+Startup warnings concerned an invalid saved core dump, absent global settings, and unavailable Bluetooth Light-sleep.
+The second boot also regenerated PHY calibration data.
+Automatic Light-sleep is deliberately disabled in this firmware.
+These warnings did not stop startup or the device checks.
+
+| Record | Local file |
+| --- | --- |
+| Upload and startup results | `.cache/power-complete/device/startup-result.json` |
+| Startup log | `.cache/power-complete/device/boot.log` |
+| Upload verification | `.cache/power-complete/device/upload.log` |
+| Sound, standby, and restart results | `.cache/power-complete/device/device-checks.json` |
+| User observations | `.cache/power-complete/device/manual-checks.json` |
+| Installation and device-check summary | `.cache/power-complete/device/validation-summary.json` |
+| Controlled standby trials | `.cache/power-complete/device/unmuted-cycle-1.jsonl` through `unmuted-cycle-3.jsonl` |
+| Final validated journal | `.cache/power-complete/device/final-validated-journal.jsonl` |
+| Live game results and response timing | `.cache/power-complete/device/game-result.json` |
+
+After the user connected Pokémon GO, the journal recorded three accepted catch responses, one caught Pokémon, and two flee outcomes.
+The scheduled delays were 1,644, 1,270, and 1,544 ms.
+Each sent response matched its scheduled deadline at the journal's one-millisecond resolution.
+No response timeout, catch cooldown, speaker start failure, or recorder error occurred during the observation.
+
+The user reported that no PokéStop was available.
+PokéStop operation, measured current, and battery runtime still need separate checks.
+The results do not establish a battery-runtime improvement.
+
+### Remaining power changes, December 2, 2026
+
+The 0.8.2 source with all power changes passed firmware compilation, 23 native suites, and 21 Python tests.
+C/C++ formatting and `git diff --check` also passed.
+The renderer and its assets have no changes.
+
+LED and audio tasks now wait for notifications or timing deadlines.
+The journal writer waits for records or its existing write and health deadlines.
+USB receive interrupts replace command polling when driver installation succeeds.
+The console keeps its previous output procedure.
+
+Speaker standby disables the codec, amplifier, and I2S driver after 10 seconds without audio.
+A 100 ms drain interval protects the last cue when sound is disabled.
+The first cue after standby allows at least 60 ms for hardware initialization.
+New journal records identify speaker standby, wake, and failed starts.
+
+Native tests compare scheduled LED frames with continuously sampled frames, including timer wrap.
+They also check the cooldown blink across timer wrap.
+Speaker tests cover cue bursts, active playback, buffered tails, failed starts, subsequent wakes, and timer wrap.
+Python tests cover the new power records and the previous LED interval format.
+
+| Check | Local record |
+| --- | --- |
+| Firmware compilation | `.cache/build-power-complete.log` |
+| Native tests | `.cache/native-power-complete.log` |
+| Python tests | `.cache/python-power-complete.log` |
+| Firmware image and source fingerprints | `.cache/power-complete/image.json` |
+| Saved application image | `.cache/power-complete/firmware.bin` |
+
+The application image has 1,337,472 bytes and this SHA-256:
+
+```text
+585f4446eda801def918ec49b2249abfe333b53d2497077fc7590be4c07cd6c4
+```
+
+Static RAM use is 53,588 bytes.
+Linked flash use is 1,337,070 bytes within the 4 MB application slot.
+The saved image passed checksum and validation-hash inspection.
+The generated configuration retains the earlier Bluetooth and CPU power settings.
+
+The subsequent [device checks](#power-image-device-checks-december-2-2026) installed and tested this image.
+Current measurements and further game tests remain in the [hardware checklist](hardware-validation.md#task-waits-and-speaker-standby).
+The records below apply to the earlier source revisions and images.
+
+### First power changes, December 2, 2026
+
+The 0.8.2 source with power changes passed compilation, all 22 native suites, and all 20 Python tests.
+C/C++ formatting and `git diff --check` also passed.
+The renderer and its assets have no changes in this update.
+
+The generated SDK configuration enables CPU power management and Bluetooth modem sleep with the main crystal.
+The application selects an 80 MHz CPU minimum and the existing 160 MHz maximum.
+The APB clock stays at 80 MHz, and automatic Light-sleep stays disabled.
+Board initialization disables the unused microSD power supply.
+The configuration comparison found only power-management changes from the previous generated configuration.
+
+| Check | Local record |
+| --- | --- |
+| Firmware compilation | `.cache/build-power.log` |
+| Native tests | `.cache/native-power.log` |
+| Python tests | `.cache/python-power.log` |
+| Firmware image and configuration data | `.cache/power-optimization/image.json` |
+| Saved application image | `.cache/power-optimization/firmware.bin` |
+
+The application image has 1,329,232 bytes and this SHA-256:
+
+```text
+56b29504be3e3eb3ac2b3ecc821fc75a0ddee1c46bef4cefb0f17b0996a9bc1a
+```
+
+The PaperColor was not visible over USB during these checks.
+Installation and the [power comparison](hardware-validation.md#power-optimization-comparison) still need device tests.
+These results do not establish battery savings or game performance on hardware.
+The previous USB installation record below applies to the earlier image.
 
 ### Final source checks
 

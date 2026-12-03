@@ -16,7 +16,7 @@ endif()
 
 idf_component_register(SRCS app_main.cpp paper_display.cpp paper_ui.cpp paper_credentials.c protocol_bridge.c
     paper_diagnostics.c diag_store.c paper_leds.cpp paper_audio.cpp
-    INCLUDE_DIRS . "${CMAKE_CURRENT_BINARY_DIR}" REQUIRES pgpemu M5Unified M5GFX
+    INCLUDE_DIRS . "${CMAKE_CURRENT_BINARY_DIR}" REQUIRES pgpemu M5Unified M5GFX esp_pm esp_driver_usb_serial_jtag
     EMBED_FILES "../assets/audio/pokemon.wav" "../assets/audio/stop.wav" "../assets/audio/sent.wav"
         "../assets/audio/caught.wav" "../assets/audio/items.wav" "../assets/audio/fled.wav" "../assets/audio/warning.wav")
 

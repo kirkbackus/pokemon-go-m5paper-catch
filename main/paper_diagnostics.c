@@ -3,6 +3,8 @@
 #include "paper_leds.h"
 #include "paper_audio.h"
 #include "diag_store.h"
+#include "task_wait.h"
+#include "driver/usb_serial_jtag.h"
 #include "esp_app_desc.h"
 #include "esp_log.h"
 #include "esp_system.h"
@@ -78,8 +80,13 @@ static void writer_task(void *arg) {
     (void)arg;
     uint64_t flushed_at = now_ms(), health_at = flushed_at;
     for (;;) {
+        uint64_t now = now_ms();
+        uint32_t flush_left = now - flushed_at >= DIAG_FLUSH_MS ? 0 : DIAG_FLUSH_MS - (now - flushed_at);
+        uint32_t health_left = now - health_at >= 60000 ? 0 : 60000 - (now - health_at);
         diag_record_t record;
-        if (xQueueReceive(events, &record, pdMS_TO_TICKS(50)) == pdTRUE) {
+        if (xQueueReceive(events, &record,
+                          paper_task_wait_ticks(flush_left < health_left ? flush_left : health_left)) ==
+            pdTRUE) {
             xSemaphoreTake(store_mutex, portMAX_DELAY);
             if (record.event == DIAG_SYNC) {
                 __atomic_store_n(&sync_ok, flush_store(), __ATOMIC_RELAXED);
@@ -128,7 +135,8 @@ static const char *event_name(uint16_t event) {
                                   "health",           "settings_saved",
                                   "response_timeout", "led_ready",
                                   "audio_ready",      "audio_cue",
-                                  "audio_setting",    "audio_dropped"};
+                                  "audio_setting",    "audio_dropped",
+                                  "audio_power"};
     return event < sizeof(names) / sizeof(names[0]) ? names[event] : names[0];
 }
 static void export_log(const char *request) {
@@ -179,12 +187,19 @@ static void usb_task(void *arg) {
     char line[64];
     size_t used = 0;
     bool overflow = false;
+    usb_serial_jtag_driver_config_t config = USB_SERIAL_JTAG_DRIVER_CONFIG_DEFAULT();
+    bool interrupt_rx =
+        usb_serial_jtag_is_driver_installed() || usb_serial_jtag_driver_install(&config) == ESP_OK;
+    if (!interrupt_rx)
+        ESP_LOGW("diagnostics", "USB interrupt input unavailable; using polling fallback");
+    // Only RX changes. Keep the console's existing bounded TX behavior for game callbacks.
     int flags = fcntl(STDIN_FILENO, F_GETFL, 0);
     if (flags >= 0)
         fcntl(STDIN_FILENO, F_SETFL, flags | O_NONBLOCK);
     for (;;) {
         char input[32];
-        ssize_t length = read(STDIN_FILENO, input, sizeof(input));
+        ssize_t length = interrupt_rx ? usb_serial_jtag_read_bytes(input, sizeof(input), portMAX_DELAY)
+                                      : read(STDIN_FILENO, input, sizeof(input));
         for (ssize_t i = 0; i < length; ++i) {
             if (input[i] == '\n' || input[i] == '\r') {
                 line[used] = '\0';
@@ -210,7 +225,8 @@ static void usb_task(void *arg) {
                 overflow = true;
             }
         }
-        vTaskDelay(pdMS_TO_TICKS(20));
+        if (!interrupt_rx || length <= 0)
+            vTaskDelay(pdMS_TO_TICKS(20));
     }
 }
 void paper_diagnostics_start(void) {

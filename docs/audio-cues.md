@@ -7,6 +7,18 @@ The master volume is 200 on a scale from 0 to 255.
 The LEDs and audio cues use the same diagnostic events.
 The audio task continues during screen refreshes.
 
+## Speaker standby
+
+After 10 seconds without audio, the firmware disables the codec, amplifier, and I2S driver.
+Cues within that interval share the active driver.
+With sound disabled, the firmware retains a 100 ms drain interval after the final cue before standby.
+The task does not enter standby while the driver reports active playback.
+
+The first cue after standby allows at least 60 ms for hardware initialization before playback.
+The firmware keeps the same volume, output sample rate, and sound files.
+The `audio_power` journal event identifies standby, wake, and failed starts.
+Hardware tests must check sound quality and latency after repeated standby cycles.
+
 ## Cue meanings
 
 | Cue | Meaning |

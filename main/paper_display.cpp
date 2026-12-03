@@ -132,6 +132,11 @@ esp_err_t paper_display_init() {
     M5.begin(cfg);
     if (M5.getBoard() != m5::board_t::board_M5PaperColor)
         return ESP_ERR_NOT_SUPPORTED;
+    // M5.begin enables the card supply. This firmware keeps all records in NVS.
+    if (M5.Power.M5pm1.setGPIOOutput(m5::M5PM1_Class::gpio3, false))
+        ESP_LOGI("paper", "Unused microSD power disabled");
+    else
+        ESP_LOGW("paper", "Could not disable unused microSD power");
     M5.Display.setRotation(0);
     M5.Display.setAutoDisplay(false);
     M5.Display.setEpdMode(epd_mode_t::epd_fastest);

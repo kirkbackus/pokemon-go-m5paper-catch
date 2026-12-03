@@ -108,11 +108,12 @@ The export schema is version 1.
 | `response_canceled` | Action kind and reserved zero |
 | `response_sent` | Action kind and ESP-IDF send result |
 | `response_timeout` | Action kind and elapsed milliseconds without a game outcome |
-| `led_ready` | Configured LED count and LED task interval in milliseconds |
+| `led_ready` | Configured LED count and task interval in milliseconds, or zero for event notifications |
 | `audio_ready` | Master volume and speaker, sound, and storage flags |
 | `audio_cue` | Cue identifier and playback queue result |
 | `audio_setting` | Sound enabled flag and save result |
 | `audio_dropped` | Cue identifier and cause: 1 for full queue, 2 for old cue |
+| `audio_power` | Speaker state: 0 for standby, 1 for awake, 2 for start failure. The second field is reserved zero. |
 | `cooldown_start` | Cooldown seconds and level from 1 to 4 |
 | `cooldown_end` | End reason and reserved zero |
 | `button` | ASCII button letter and hold milliseconds or zero for a click |

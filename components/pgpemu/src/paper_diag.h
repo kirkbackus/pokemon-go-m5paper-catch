@@ -29,6 +29,7 @@ typedef enum {
     DIAG_AUDIO_CUE,
     DIAG_AUDIO_SETTING,
     DIAG_AUDIO_DROPPED,
+    DIAG_AUDIO_POWER,
 } paper_diag_event_t;
 
 typedef enum {
